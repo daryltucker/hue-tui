@@ -159,6 +159,7 @@ func (d *DemoBridge) SetGroupedLightOn(ctx context.Context, groupedLightID strin
 
 // ActivateScene activates a demo scene with preset light states
 func (d *DemoBridge) ActivateScene(ctx context.Context, sceneID string) error {
+
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
@@ -190,6 +191,12 @@ func (d *DemoBridge) ActivateScene(ctx context.Context, sceneID string) error {
 
 	d.updateRoomStates()
 	return nil
+}
+
+// ActivateSceneDynamic recalls a demo scene dynamically. Demo has no animation
+// engine, so it applies the same preset statically (the live bridge animates).
+func (d *DemoBridge) ActivateSceneDynamic(ctx context.Context, sceneID string) error {
+	return d.ActivateScene(ctx, sceneID)
 }
 
 // updateRoomStates recalculates the state for all rooms
@@ -423,7 +430,7 @@ func (d *DemoBridge) initializeDemoData() {
 	d.scenes = []*models.Scene{
 		// Living Room scenes
 		{ID: "scene-movie-night", Name: "Movie Night", RoomID: "room-living", RoomName: "Living Room"},
-		{ID: "scene-energize", Name: "Energize", RoomID: "room-living", RoomName: "Living Room"},
+		{ID: "scene-energize", Name: "Energize", RoomID: "room-living", RoomName: "Living Room", IsDynamic: true},
 		{ID: "scene-relax", Name: "Relax", RoomID: "room-living", RoomName: "Living Room"},
 		// Bedroom scenes
 		{ID: "scene-sleep", Name: "Sleep", RoomID: "room-bedroom", RoomName: "Bedroom"},

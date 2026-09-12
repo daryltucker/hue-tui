@@ -42,6 +42,7 @@ type BridgeClient interface {
 
 	// Scene control
 	ActivateScene(ctx context.Context, sceneID string) error
+	ActivateSceneDynamic(ctx context.Context, sceneID string) error
 
 	// Metadata
 	Host() string

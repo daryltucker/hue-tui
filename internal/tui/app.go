@@ -370,6 +370,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			cmds = append(cmds, m.activateSceneCmd(msg.SceneID))
 		}
 
+	case messages.SceneDynamicMsg:
+		m.screen = ScreenMain
+		if m.bridge != nil {
+			cmds = append(cmds, m.dynamicSceneCmd(msg.SceneID))
+		}
+
 	case messages.RefreshMsg:
 		m.mainScreen.SetLoading(true)
 		cmds = append(cmds, m.mainScreen.Init(), m.fetchDataCmd(), m.fetchAutomationsCmd())
@@ -735,6 +741,22 @@ func (m Model) activateSceneCmd(sceneID string) tea.Cmd {
 		}
 
 		err := m.bridge.ActivateScene(m.ctx, sceneID)
+		if err != nil {
+			return messages.ErrorMsg{Err: err}
+		}
+
+		return messages.RefreshMsg{}
+	}
+}
+
+// dynamicSceneCmd creates a command to recall a scene with animation
+func (m Model) dynamicSceneCmd(sceneID string) tea.Cmd {
+	return func() tea.Msg {
+		if m.bridge == nil {
+			return messages.ErrorMsg{Err: config.ErrNoBridges}
+		}
+
+		err := m.bridge.ActivateSceneDynamic(m.ctx, sceneID)
 		if err != nil {
 			return messages.ErrorMsg{Err: err}
 		}

@@ -125,6 +125,14 @@ Sleep 250ms
 Enter
 Sleep 1200ms
 
+# Reopen scenes and recall dynamically, then close
+Type "s"
+Sleep 800ms
+Down
+Sleep 250ms
+Type "d"
+Sleep 1500ms
+
 # Open automations viewer and browse
 Type "t"
 Sleep 800ms

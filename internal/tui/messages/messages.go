@@ -83,6 +83,11 @@ type SceneActivatedMsg struct {
 	SceneID string
 }
 
+// SceneDynamicMsg requests a dynamic (animated) scene recall
+type SceneDynamicMsg struct {
+	SceneID string
+}
+
 // RefreshMsg requests a data refresh
 type RefreshMsg struct{}
 

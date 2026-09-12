@@ -511,7 +511,17 @@ func (b *HueBridge) SetGroupedLightOn(ctx context.Context, groupedLightID string
 
 // ActivateScene activates a scene
 func (b *HueBridge) ActivateScene(ctx context.Context, sceneID string) (err error) {
-	body := `{"recall":{"action":"active"}}`
+	return b.recallScene(ctx, sceneID, "active")
+}
+
+// ActivateSceneDynamic recalls a scene with palette animation. Any static scene
+// animates through its palette (verified live 2026-09-12; Tasha-approved).
+func (b *HueBridge) ActivateSceneDynamic(ctx context.Context, sceneID string) (err error) {
+	return b.recallScene(ctx, sceneID, "dynamic_palette")
+}
+
+func (b *HueBridge) recallScene(ctx context.Context, sceneID, action string) (err error) {
+	body := fmt.Sprintf(`{"recall":{"action":%q}}`, action)
 	path := fmt.Sprintf("/clip/v2/resource/scene/%s", sceneID)
 	resp, err := b.doRequest(ctx, "PUT", path, strings.NewReader(body))
 	if err != nil {

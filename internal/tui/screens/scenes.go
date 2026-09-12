@@ -142,6 +142,16 @@ func (m ScenesModel) Update(msg tea.Msg) (ScenesModel, tea.Cmd) {
 					}
 				}
 			}
+
+		case "d":
+			if m.selected >= 0 && m.selected < len(m.flatList) {
+				item := m.flatList[m.selected]
+				if !item.isHeader && item.scene != nil {
+					return m, func() tea.Msg {
+						return messages.SceneDynamicMsg{SceneID: item.scene.ID}
+					}
+				}
+			}
 		}
 	}
 
@@ -193,7 +203,11 @@ func (m ScenesModel) View() string {
 			cursor = "> "
 		}
 
-		b.WriteString(cursor + style.Render(item.scene.Name) + "\n")
+		name := item.scene.Name
+		if item.scene.IsDynamic {
+			name += " ◉"
+		}
+		b.WriteString(cursor + style.Render(name) + "\n")
 	}
 
 	if len(m.flatList) == 0 {
@@ -202,7 +216,7 @@ func (m ScenesModel) View() string {
 	}
 
 	b.WriteString("\n")
-	b.WriteString(styles.StyleHelp.Render("↑/↓ navigate • enter activate • esc close"))
+	b.WriteString(styles.StyleHelp.Render("↑/↓ navigate • enter activate • d dynamic • esc close"))
 
 	// Wrap in modal style - responsive width (60-80% of screen, 40-60 chars)
 	content := b.String()
