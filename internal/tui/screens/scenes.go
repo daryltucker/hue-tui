@@ -122,6 +122,23 @@ func (m *ScenesModel) rebuildFlatList() {
 // Update handles messages
 func (m ScenesModel) Update(msg tea.Msg) (ScenesModel, tea.Cmd) {
 	switch msg := msg.(type) {
+	case tea.MouseMsg:
+		if isWheelEvent(msg) {
+			switch msg.Button {
+			case tea.MouseButtonWheelUp:
+				m.movePrev()
+			case tea.MouseButtonWheelDown:
+				m.moveNext()
+			}
+			return m, nil
+		}
+		if msg.Button == tea.MouseButtonLeft && msg.Action == tea.MouseActionPress {
+			if idx := modalRowAtY(m.View(), "Scenes", len(m.flatList), msg.Y); idx >= 0 && !m.flatList[idx].isHeader {
+				m.selected = idx
+			}
+			return m, nil
+		}
+		return m, nil
 	case tea.KeyMsg:
 		switch msg.String() {
 		case "esc", "s", "q":

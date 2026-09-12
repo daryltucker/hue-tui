@@ -228,6 +228,24 @@ func (m *MainModel) SetLoading(loading bool) {
 	m.loading = loading
 }
 
+// layout computes content/panel geometry: panel takes ~30% (30-45 cols) when
+// enabled and the terminal is at least 80 wide, else full-width content.
+func (m MainModel) layout() (contentWidth, panelWidth int, showPanel bool) {
+	contentWidth = m.width
+	if m.showPanel && m.width >= 80 {
+		panelWidth = m.width * 30 / 100
+		if panelWidth < 30 {
+			panelWidth = 30
+		}
+		if panelWidth > 45 {
+			panelWidth = 45
+		}
+		contentWidth = m.width - panelWidth - 3
+		showPanel = true
+	}
+	return contentWidth, panelWidth, showPanel
+}
+
 func (m *MainModel) rebuildLightList() {
 	m.items = nil
 	m.lightToRoom = make(map[string]*models.Room)
@@ -327,6 +345,40 @@ func (m MainModel) Update(msg tea.Msg, bridge api.BridgeClient, addPending Pendi
 	var cmds []tea.Cmd
 
 	switch msg := msg.(type) {
+	case tea.MouseMsg:
+		// Mouse support v1: click-to-select + wheel-scroll. Typing has focus
+		// while searching; motion/release events carry no action.
+		if m.searchMode {
+			return m, nil
+		}
+		if isWheelEvent(msg) {
+			switch msg.Button {
+			case tea.MouseButtonWheelUp:
+				if m.selectedIndex > 0 {
+					m.selectedIndex--
+					m.ensureVisible()
+				}
+			case tea.MouseButtonWheelDown:
+				if m.selectedIndex < len(m.items)-1 {
+					m.selectedIndex++
+					m.ensureVisible()
+				}
+			}
+			return m, nil
+		}
+		if msg.Button == tea.MouseButtonLeft && msg.Action == tea.MouseActionPress {
+			contentWidth, _, showPanel := m.layout()
+			if showPanel && msg.X >= contentWidth {
+				return m, nil // panel clicks select nothing (v1)
+			}
+			y := msg.Y - contentStartY(m.searchQuery != "")
+			if idx := contentRowToItem(m.items, m.scrollOffset, y); idx >= 0 {
+				m.selectedIndex = idx
+				m.ensureVisible()
+			}
+			return m, nil
+		}
+		return m, nil
 	case tea.KeyMsg:
 		if m.searchMode {
 			switch msg.String() {
@@ -723,22 +775,9 @@ func (m MainModel) View() string {
 	}
 	b.WriteString("\n")
 
-	// Calculate content area with responsive layout
-	contentWidth := m.width
-	panelWidth := 0
-	// Auto-hide panel on narrow terminals, show panel only if enabled and width >= 80
-	showPanelNow := m.showPanel && m.width >= 80
-	if showPanelNow {
-		// Panel takes ~30% of width, with min 30 and max 45
-		panelWidth = m.width * 30 / 100
-		if panelWidth < 30 {
-			panelWidth = 30
-		}
-		if panelWidth > 45 {
-			panelWidth = 45
-		}
-		contentWidth = m.width - panelWidth - 3
-	}
+	// Calculate content area with responsive layout.
+	// Single truth shared by View and mouse hit-testing: change one, change both.
+	contentWidth, panelWidth, showPanelNow := m.layout()
 
 	// Main content with vertical scrolling
 	var content strings.Builder

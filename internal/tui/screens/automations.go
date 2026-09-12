@@ -172,8 +172,26 @@ func (m AutomationsModel) Update(msg tea.Msg) (AutomationsModel, tea.Cmd) {
 	if m.editing || m.creating {
 		return m.updateEditing(msg)
 	}
-
 	switch msg := msg.(type) {
+	case tea.MouseMsg:
+		// Clicks select rows (headers ignored); wheel moves. Forms and the
+		// delete prompt stay keyboard-driven, so clicks miss while they edit.
+		if isWheelEvent(msg) {
+			switch msg.Button {
+			case tea.MouseButtonWheelUp:
+				m.movePrev()
+			case tea.MouseButtonWheelDown:
+				m.moveNext()
+			}
+			return m, nil
+		}
+		if msg.Button == tea.MouseButtonLeft && msg.Action == tea.MouseActionPress {
+			if idx := modalRowAtY(m.View(), "Automations", len(m.flatList), msg.Y); idx >= 0 && !m.flatList[idx].isHeader {
+				m.selected = idx
+			}
+			return m, nil
+		}
+		return m, nil
 	case tea.KeyMsg:
 		switch msg.String() {
 		case "esc", "t", "q":
