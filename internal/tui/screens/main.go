@@ -104,6 +104,9 @@ type MainModel struct {
 	// Automations by room ID (from the lazy automations fetch; nil until loaded)
 	automationsByRoom map[string][]*models.Automation
 
+	// Zones render as a trailing section (Kind == "zone"; nil when none)
+	zones []*models.Room
+
 	showPanel   bool
 	searchMode  bool
 	searchInput textinput.Model
@@ -214,6 +217,13 @@ func (m *MainModel) SetAutomations(automations []*models.Automation) {
 	m.automationsByRoom = models.AutomationsByRoom(automations)
 }
 
+// SetZones stores zones for the trailing section and rebuilds the list.
+// Zones render after every room (including Other Lights) with a ◇ marker.
+func (m *MainModel) SetZones(zones []*models.Room) {
+	m.zones = zones
+	m.rebuildLightList()
+}
+
 func (m *MainModel) SetLoading(loading bool) {
 	m.loading = loading
 }
@@ -244,6 +254,36 @@ func (m *MainModel) rebuildLightList() {
 			// Add lights
 			for _, light := range roomLights {
 				m.items = append(m.items, listItem{isRoom: false, light: light, room: room})
+			}
+		}
+	}
+
+	// Zones render after every room (including Other Lights). Lights are shared
+	// pointers with their rooms; first mapping wins so room context is preserved.
+	for _, zone := range m.zones {
+		hasMatchingLights := false
+		var zoneLights []*models.Light
+
+		for _, light := range zone.Lights {
+			if m.searchQuery == "" || strings.Contains(strings.ToLower(light.Name), strings.ToLower(m.searchQuery)) {
+				zoneLights = append(zoneLights, light)
+				if _, ok := m.lightToRoom[light.ID]; !ok {
+					m.lightToRoom[light.ID] = zone
+				}
+				hasMatchingLights = true
+			}
+		}
+
+		if hasMatchingLights {
+			// Sort lights alphabetically by name
+			sort.Slice(zoneLights, func(i, j int) bool {
+				return zoneLights[i].Name < zoneLights[j].Name
+			})
+			// Add zone header
+			m.items = append(m.items, listItem{isRoom: true, room: zone})
+			// Add lights
+			for _, light := range zoneLights {
+				m.items = append(m.items, listItem{isRoom: false, light: light, room: zone})
 			}
 		}
 	}
@@ -790,6 +830,10 @@ func (m MainModel) renderRoomHeader(room *models.Room, selected bool) string {
 
 	// Room name (always use styleRoomName to preserve MarginTop and avoid flicker)
 	nameStyle := styleRoomName
+	displayName := room.Name
+	if room.Kind == "zone" {
+		displayName = "◇ " + displayName
+	}
 
 	// Count lights on
 	lightsOn := 0
@@ -815,7 +859,7 @@ func (m MainModel) renderRoomHeader(room *models.Room, selected bool) string {
 	}
 	summary += ")"
 
-	return fmt.Sprintf("%s%s %s", cursor, nameStyle.Render(room.Name), styleMuted.Render(summary))
+	return fmt.Sprintf("%s%s %s", cursor, nameStyle.Render(displayName), styleMuted.Render(summary))
 }
 
 func (m MainModel) renderLightRow(light *models.Light, selected bool, width int) string {

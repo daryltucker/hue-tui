@@ -6,6 +6,9 @@ type Room struct {
 	ID string
 	// User-friendly name
 	Name string
+	// Kind is "zone" for Hue zones, "" (or "room") for physical rooms.
+	// Empty means room: all pre-zones code paths treat it as one.
+	Kind string
 	// Lights in this room
 	Lights []*Light
 	// GroupedLight service ID for room-level control

@@ -15,6 +15,7 @@ type BridgeConnectedMsg struct {
 type DataFetchedMsg struct {
 	Rooms  []*models.Room
 	Scenes []*models.Scene
+	Zones  []*models.Room // Kind == "zone"; empty when the bridge has none
 }
 
 // AutomationsFetchedMsg contains fetched automations (lazy, after DataFetchedMsg)

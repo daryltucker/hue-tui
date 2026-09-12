@@ -12,6 +12,9 @@ type BridgeClient interface {
 	// FetchAll retrieves all rooms and scenes from the bridge
 	FetchAll(ctx context.Context) ([]*models.Room, []*models.Scene, error)
 
+	// GetZones retrieves all zones from the bridge (read-only; empty when none)
+	GetZones(ctx context.Context) ([]*models.Room, error)
+
 	// GetAutomations retrieves all behavior_instance automations (read-only)
 	GetAutomations(ctx context.Context) ([]*models.Automation, error)
 

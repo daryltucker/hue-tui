@@ -65,6 +65,7 @@ type Model struct {
 	scenes      []*models.Scene
 	automations []*models.Automation
 	controls    []*models.ControlDevice
+	zones       []*models.Room // Kind == "zone"; merged into lists, never edited here
 
 	// Current screen
 	screen Screen
@@ -195,9 +196,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		debugf("DataFetchedMsg received: %d rooms, %d scenes", len(msg.Rooms), len(msg.Scenes))
 		m.rooms = msg.Rooms
 		m.scenes = msg.Scenes
+		m.zones = msg.Zones
 		m.mainScreen.SetData(m.rooms, m.scenes)
-		m.scenesScreen.SetScenes(m.scenes, m.rooms)
-		m.automationsScreen.SetAutomations(m.automations, m.rooms)
+		m.mainScreen.SetZones(m.zones)
+		m.scenesScreen.SetScenes(m.scenes, m.allRooms())
+		m.automationsScreen.SetAutomations(m.automations, m.allRooms())
 		m.mainScreen.SetAutomations(m.automations)
 		debugf("SetData called, mainScreen.loading should be false now")
 
@@ -303,7 +306,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		debugf("AutomationsFetchedMsg received: %d automations", len(msg.Automations))
 		m.automations = msg.Automations
 		m.resolveAutomationRooms()
-		m.automationsScreen.SetAutomations(m.automations, m.rooms)
+		m.automationsScreen.SetAutomations(m.automations, m.allRooms())
 		m.mainScreen.SetAutomations(m.automations)
 		return m, nil
 
@@ -547,6 +550,32 @@ func (m Model) View() string {
 	return view
 }
 
+// assignZoneLights shares room light pointers into zones by device ID (a light
+// lives in one room and any number of zones). Zones left empty are dropped,
+// mirroring FetchAll's room filtering.
+func assignZoneLights(rooms []*models.Room, zones []*models.Room) []*models.Room {
+	byDevice := make(map[string]*models.Light)
+	for _, room := range rooms {
+		for _, l := range room.Lights {
+			byDevice[l.DeviceID] = l
+		}
+	}
+	var out []*models.Room
+	for _, zone := range zones {
+		zone.Lights = nil
+		for _, id := range zone.DeviceIDs {
+			if l, ok := byDevice[id]; ok {
+				zone.Lights = append(zone.Lights, l)
+			}
+		}
+		if len(zone.Lights) > 0 {
+			zone.UpdateState()
+			out = append(out, zone)
+		}
+	}
+	return out
+}
+
 // fetchDataCmd creates a command to fetch all data from the bridge
 func (m Model) fetchDataCmd() tea.Cmd {
 	debugf("fetchDataCmd called, bridge=%v, demoMode=%v", m.bridge != nil, m.demoMode)
@@ -566,7 +595,16 @@ func (m Model) fetchDataCmd() tea.Cmd {
 			return messages.ErrorMsg{Err: err}
 		}
 
-		return messages.DataFetchedMsg{Rooms: rooms, Scenes: scenes}
+		// Zones ride along (read-only, degraded to empty on error so rooms
+		// always survive older firmware).
+		var zones []*models.Room
+		if z, zerr := bridge.GetZones(ctx); zerr != nil {
+			debugf("fetchDataCmd: GetZones failed (degraded): %v", zerr)
+		} else {
+			zones = assignZoneLights(rooms, z)
+		}
+
+		return messages.DataFetchedMsg{Rooms: rooms, Scenes: scenes, Zones: zones}
 	}
 }
 
@@ -614,12 +652,21 @@ func (m Model) fetchControlsCmd() tea.Cmd {
 	}
 }
 
-// resolveAutomationRooms fills RoomName from the loaded rooms.
-// The bridge only returns room resource IDs, so this runs app-side after fetch.
+// allRooms returns rooms plus zones for filter lists. Fresh slice every call:
+// append must never clobber m.rooms' backing array.
+func (m Model) allRooms() []*models.Room {
+	return append(append([]*models.Room{}, m.rooms...), m.zones...)
+}
+
+// resolveAutomationRooms fills RoomName from the loaded rooms and zones.
+// The bridge only returns resource IDs, so this runs app-side after fetch.
 func (m *Model) resolveAutomationRooms() {
-	byID := make(map[string]string, len(m.rooms))
+	byID := make(map[string]string, len(m.rooms)+len(m.zones))
 	for _, room := range m.rooms {
 		byID[room.ID] = room.Name
+	}
+	for _, zone := range m.zones {
+		byID[zone.ID] = zone.Name
 	}
 	for _, a := range m.automations {
 		if name, ok := byID[a.RoomID]; ok {

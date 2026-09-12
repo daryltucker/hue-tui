@@ -58,3 +58,31 @@ func TestRoomPanel_LightRowsAligned(t *testing.T) {
 		}
 	}
 }
+
+func TestMainList_ZoneSection(t *testing.T) {
+	lamp := &models.Light{ID: "1", Name: "Lamp", On: true, Brightness: 100}
+	room := &models.Room{ID: "r1", Name: "Bedroom", Lights: []*models.Light{lamp}}
+	zone := &models.Room{ID: "z1", Name: "Downstairs", Kind: "zone", Lights: []*models.Light{lamp}}
+	room.UpdateState()
+	zone.UpdateState()
+
+	m := NewMainModel(nil)
+	m.SetSize(120, 40)
+	m.SetData([]*models.Room{room}, nil)
+	m.SetZones([]*models.Room{zone})
+	view := m.View()
+
+	bedroomAt := strings.Index(view, "Bedroom")
+	zoneAt := strings.Index(view, "◇ Downstairs")
+	if bedroomAt < 0 || zoneAt < 0 {
+		t.Fatalf("expected room and marked zone section")
+	}
+	if zoneAt < bedroomAt {
+		t.Errorf("zones must render after rooms")
+	}
+	// Empty zones vanish without a trace.
+	m.SetZones(nil)
+	if strings.Contains(m.View(), "◇") {
+		t.Errorf("empty zones must not render")
+	}
+}
