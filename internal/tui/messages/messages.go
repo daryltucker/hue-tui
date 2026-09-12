@@ -22,6 +22,11 @@ type AutomationsFetchedMsg struct {
 	Automations []*models.Automation
 }
 
+// ControlsFetchedMsg contains fetched button controls (lazy)
+type ControlsFetchedMsg struct {
+	Controls []*models.ControlDevice
+}
+
 // ErrorMsg indicates an error occurred
 type ErrorMsg struct {
 	Err error
@@ -42,6 +47,12 @@ type ShowAutomationsMsg struct {
 
 // HideAutomationsMsg requests hiding the automations modal
 type HideAutomationsMsg struct{}
+
+// ShowControlsMsg requests showing the controls modal
+type ShowControlsMsg struct{}
+
+// HideControlsMsg requests hiding the controls modal
+type HideControlsMsg struct{}
 
 // ToggleAutomationMsg requests flipping one automation's enabled flag
 type ToggleAutomationMsg struct {

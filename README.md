@@ -16,6 +16,7 @@ A terminal-based Philips Hue control application written in Go.
 - **Room Grouping**: Lights organized by room with group controls
 - **Scene Activation**: Browse and activate scenes
 - **Automations Viewer**: Browse wake-up / sleep / timer automations (read-only); rooms show counts
+- **Controls Viewer**: Browse tap-switch buttons with last events and bindings (read-only)
 - **Real-time Updates**: Server-sent events for live state updates
 - **Search**: Filter lights by name
 - **Keyboard-driven**: Full vim-style navigation
@@ -95,6 +96,7 @@ On first run, the app will:
 | `s`   | Open scenes modal |
 | `t`   | Open automations modal (space toggles on/off) |
 | `a` `d` | Add / delete automation (in automations modal) |
+| `C`   | Open controls modal |
 | `/`   | Search lights     |
 | `Tab` | Toggle side panel |
 | `r`   | Refresh           |

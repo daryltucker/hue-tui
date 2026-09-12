@@ -161,6 +161,16 @@ Sleep 1000ms
 Escape
 Sleep 400ms
 
+# Open controls viewer and browse
+Type "C"
+Sleep 800ms
+Down
+Sleep 250ms
+Down
+Sleep 250ms
+Escape
+Sleep 400ms
+
 # Search/filter
 Type "/"
 Sleep 300ms

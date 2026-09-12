@@ -170,7 +170,7 @@ func msgType(cmd tea.Cmd) string {
 	switch cmd().(type) {
 	case messages.ToggleAutomationMsg:
 		return "toggle"
-	case messages.HideAutomationsMsg:
+	case messages.HideAutomationsMsg, messages.HideControlsMsg:
 		return "hide"
 	case messages.EditAutomationMsg:
 		return "edit"

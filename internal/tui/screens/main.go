@@ -629,6 +629,9 @@ func (m MainModel) Update(msg tea.Msg, bridge api.BridgeClient, addPending Pendi
 			}
 			return m, func() tea.Msg { return messages.ShowAutomationsMsg{RoomID: roomID} }
 
+		case "C":
+			return m, func() tea.Msg { return messages.ShowControlsMsg{} }
+
 		case "/":
 			m.searchMode = true
 			m.searchInput.Focus()
@@ -1496,6 +1499,7 @@ func (m MainModel) renderHelp() string {
 		styleHelpKey.Render("a/x") + " room",
 		styleHelpKey.Render("s") + " scenes",
 		styleHelpKey.Render("t") + " automations",
+		styleHelpKey.Render("C") + " controls",
 		styleHelpKey.Render("q") + " quit",
 	}
 

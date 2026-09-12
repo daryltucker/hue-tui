@@ -43,6 +43,7 @@ const (
 	ScreenMain
 	ScreenScenes
 	ScreenAutomations
+	ScreenControls
 )
 
 // Model is the main application model
@@ -63,6 +64,7 @@ type Model struct {
 	rooms       []*models.Room
 	scenes      []*models.Scene
 	automations []*models.Automation
+	controls    []*models.ControlDevice
 
 	// Current screen
 	screen Screen
@@ -72,6 +74,7 @@ type Model struct {
 	mainScreen        screens.MainModel
 	scenesScreen      screens.ScenesModel
 	automationsScreen screens.AutomationsModel
+	controlsScreen    screens.ControlsModel
 
 	// Window size
 	width  int
@@ -118,6 +121,7 @@ func NewModel(cfg *config.Config, demoMode bool) Model {
 	m.mainScreen = screens.NewMainModel(nil)
 	m.scenesScreen = screens.NewScenesModel()
 	m.automationsScreen = screens.NewAutomationsModel()
+	m.controlsScreen = screens.NewControlsModel()
 
 	return m
 }
@@ -157,6 +161,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.setupScreen.SetSize(msg.Width, msg.Height)
 		m.scenesScreen.SetSize(msg.Width, msg.Height)
 		m.automationsScreen.SetSize(msg.Width, msg.Height)
+		m.controlsScreen.SetSize(msg.Width, msg.Height)
 
 	case tea.KeyMsg:
 		// Global key handlers
@@ -274,6 +279,26 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.screen = ScreenMain
 		return m, nil
 
+	case messages.ShowControlsMsg:
+		m.screen = ScreenControls
+		if m.controls == nil && m.bridge != nil {
+			// Lazy first fetch (read-only); rooms/scenes stay visible meanwhile.
+			cmds = append(cmds, m.fetchControlsCmd())
+		} else {
+			m.controlsScreen.SetControls(m.controls)
+		}
+		return m, tea.Batch(cmds...)
+
+	case messages.HideControlsMsg:
+		m.screen = ScreenMain
+		return m, nil
+
+	case messages.ControlsFetchedMsg:
+		debugf("ControlsFetchedMsg received: %d controls", len(msg.Controls))
+		m.controls = msg.Controls
+		m.controlsScreen.SetControls(m.controls)
+		return m, nil
+
 	case messages.AutomationsFetchedMsg:
 		debugf("AutomationsFetchedMsg received: %d automations", len(msg.Automations))
 		m.automations = msg.Automations
@@ -349,7 +374,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.mainScreen.SetLoading(true)
 		cmds = append(cmds, m.mainScreen.Init(), m.fetchDataCmd(), m.fetchAutomationsCmd())
 		if m.bridge != nil {
-			cmds = append(cmds, m.fetchAutomationsCmd())
+			cmds = append(cmds, m.fetchControlsCmd())
 		}
 
 	case messages.LightUpdateMsg:
@@ -477,9 +502,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		cmds = append(cmds, cmd)
 
 	case ScreenAutomations:
-		var cmd tea.Cmd
-		m.automationsScreen, cmd = m.automationsScreen.Update(msg)
-		cmds = append(cmds, cmd)
+		var automationsCmd tea.Cmd
+		m.automationsScreen, automationsCmd = m.automationsScreen.Update(msg)
+		cmds = append(cmds, automationsCmd)
+
+	case ScreenControls:
+		var controlsCmd tea.Cmd
+		m.controlsScreen, controlsCmd = m.controlsScreen.Update(msg)
+		cmds = append(cmds, controlsCmd)
 	}
 
 	return m, tea.Batch(cmds...)
@@ -497,6 +527,8 @@ func (m Model) View() string {
 		view = m.scenesScreen.View()
 	case ScreenAutomations:
 		view = m.automationsScreen.View()
+	case ScreenControls:
+		view = m.controlsScreen.View()
 	default:
 		view = "Unknown screen"
 	}
@@ -554,6 +586,25 @@ func (m Model) fetchAutomationsCmd() tea.Cmd {
 		}
 
 		return messages.AutomationsFetchedMsg{Automations: automations}
+	}
+}
+
+// fetchControlsCmd lazily fetches button controls (read-only, same silent-nil
+// contract as automations: old firmware just shows an empty viewer).
+func (m Model) fetchControlsCmd() tea.Cmd {
+	bridge := m.bridge
+	ctx := m.ctx
+	return func() tea.Msg {
+		if bridge == nil {
+			return messages.ControlsFetchedMsg{Controls: nil}
+		}
+		controls, err := bridge.GetControls(ctx)
+		debugf("fetchControlsCmd: GetControls returned %d controls, err=%v", len(controls), err)
+		if err != nil {
+			debugf("fetchControlsCmd failed silently, will retry on next open")
+			return messages.ControlsFetchedMsg{Controls: nil}
+		}
+		return messages.ControlsFetchedMsg{Controls: controls}
 	}
 }
 

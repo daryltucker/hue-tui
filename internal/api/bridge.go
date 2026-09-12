@@ -27,6 +27,9 @@ type BridgeClient interface {
 	// DeleteAutomation removes one automation by ID (DELETE)
 	DeleteAutomation(ctx context.Context, id string) error
 
+	// GetControls retrieves button controls with state and bindings (read-only)
+	GetControls(ctx context.Context) ([]*models.ControlDevice, error)
+
 	// Light control methods
 	SetLightOn(ctx context.Context, lightID string, on bool) error
 	SetLightBrightness(ctx context.Context, lightID string, brightness int) error
