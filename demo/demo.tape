@@ -139,6 +139,25 @@ Type " "
 Sleep 800ms
 Type " "
 Sleep 800ms
+# Create a disabled timer, then delete it (net zero)
+Type "a"
+Sleep 500ms
+Type "Tape Timer"
+Sleep 300ms
+Tab
+Sleep 300ms
+Tab
+Sleep 300ms
+Enter
+Sleep 1000ms
+Down
+Sleep 300ms
+Down
+Sleep 300ms
+Type "d"
+Sleep 500ms
+Type "y"
+Sleep 1000ms
 Escape
 Sleep 400ms
 

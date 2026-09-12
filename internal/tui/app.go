@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"log"
 	"os"
 
@@ -293,6 +294,51 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 
+	case messages.EditAutomationMsg:
+		// Same truthful contract as toggle: apply to the stored raw config,
+		// PUT the partial object, then refetch. Validation already passed in
+		// the form; apply errors surface as the standard error banner.
+		if m.bridge != nil {
+			for _, a := range m.automations {
+				if a.ID == msg.AutomationID {
+					cfg, err := api.ApplyAutomationEdit(a.Config, msg.Edit)
+					if err != nil {
+						cmds = append(cmds, func() tea.Msg {
+							return messages.ErrorMsg{Err: err}
+						})
+					} else {
+						cmds = append(cmds, m.editAutomationCmd(a.ID, cfg))
+					}
+					break
+				}
+			}
+		}
+
+	case messages.AddAutomationMsg:
+		// v1 creates disabled scene timers only; the room's first scene is the
+		// recall target and a sibling timer lends the script. Both resolved
+		// here (the screen owns the form, the app owns bridge data).
+		if m.bridge != nil {
+			sceneID, scriptID, err := m.resolveCreateTargets(msg.RoomID)
+			if err != nil {
+				cmds = append(cmds, func() tea.Msg {
+					return messages.ErrorMsg{Err: err}
+				})
+			} else {
+				cmds = append(cmds, m.createAutomationCmd(api.CreateAutomationRequest{
+					Name: msg.Name, RoomID: msg.RoomID, SceneID: sceneID,
+					Hour: msg.Hour, Minute: msg.Minute, Days: msg.Days,
+					ScriptID: scriptID,
+				}))
+			}
+		}
+
+	case messages.DeleteAutomationMsg:
+		// Already confirmed in the UI ("y"); same refetch contract as the rest.
+		if m.bridge != nil {
+			cmds = append(cmds, m.deleteAutomationCmd(msg.AutomationID))
+		}
+
 	case messages.SceneActivatedMsg:
 		m.screen = ScreenMain
 		if m.bridge != nil {
@@ -535,6 +581,91 @@ func (m Model) toggleAutomationCmd(id string, enabled bool) tea.Cmd {
 			return messages.ErrorMsg{Err: config.ErrNoBridges}
 		}
 		if err := bridge.SetAutomationEnabled(ctx, id, enabled); err != nil {
+			return messages.ErrorMsg{Err: err}
+		}
+		automations, err := bridge.GetAutomations(ctx)
+		if err != nil {
+			return messages.ErrorMsg{Err: err}
+		}
+		return messages.AutomationsFetchedMsg{Automations: automations}
+	}
+}
+
+// editAutomationCmd writes one edited configuration then refetches (same
+// truthful contract as the toggle: the list refresh IS the confirmation).
+func (m Model) editAutomationCmd(id string, cfg map[string]any) tea.Cmd {
+	bridge := m.bridge
+	ctx := m.ctx
+	return func() tea.Msg {
+		if bridge == nil {
+			return messages.ErrorMsg{Err: config.ErrNoBridges}
+		}
+		if err := bridge.SetAutomationConfig(ctx, id, cfg); err != nil {
+			return messages.ErrorMsg{Err: err}
+		}
+		automations, err := bridge.GetAutomations(ctx)
+		if err != nil {
+			return messages.ErrorMsg{Err: err}
+		}
+		return messages.AutomationsFetchedMsg{Automations: automations}
+	}
+}
+
+// resolveCreateTargets picks the recall scene (the room's first) and the timer
+// script (borrowed from a sibling scene-timer) for a new automation.
+func (m Model) resolveCreateTargets(roomID string) (sceneID, scriptID string, err error) {
+	for _, s := range m.scenes {
+		if s.RoomID == roomID {
+			sceneID = s.ID
+			break
+		}
+	}
+	if sceneID == "" {
+		return "", "", errors.New("room has no scenes to recall — create one in the Hue app first")
+	}
+	for _, a := range m.automations {
+		if a.Kind == "Scene timer" && a.ScriptID != "" {
+			scriptID = a.ScriptID
+			break
+		}
+	}
+	if scriptID == "" {
+		return "", "", errors.New("no timer on this bridge to copy the script from")
+	}
+	return sceneID, scriptID, nil
+}
+
+// createAutomationCmd posts one disabled timer then refetches (the new row IS
+// the confirmation; the user enables it explicitly with space afterwards).
+func (m Model) createAutomationCmd(req api.CreateAutomationRequest) tea.Cmd {
+	bridge := m.bridge
+	ctx := m.ctx
+	return func() tea.Msg {
+		if bridge == nil {
+			return messages.ErrorMsg{Err: config.ErrNoBridges}
+		}
+		if _, err := bridge.CreateAutomation(ctx, req); err != nil {
+			return messages.ErrorMsg{Err: err}
+		}
+		automations, err := bridge.GetAutomations(ctx)
+		if err != nil {
+			return messages.ErrorMsg{Err: err}
+		}
+		return messages.AutomationsFetchedMsg{Automations: automations}
+	}
+}
+
+// deleteAutomationCmd removes one automation then refetches. The UI confirms
+// ("y") before this ever runs; the standing rule (DELETE only self-created
+// instances) lives in docs + trial discipline, not in code.
+func (m Model) deleteAutomationCmd(id string) tea.Cmd {
+	bridge := m.bridge
+	ctx := m.ctx
+	return func() tea.Msg {
+		if bridge == nil {
+			return messages.ErrorMsg{Err: config.ErrNoBridges}
+		}
+		if err := bridge.DeleteAutomation(ctx, id); err != nil {
 			return messages.ErrorMsg{Err: err}
 		}
 		automations, err := bridge.GetAutomations(ctx)

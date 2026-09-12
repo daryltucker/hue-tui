@@ -1,5 +1,7 @@
 package models
 
+import "encoding/json"
+
 // Automation is a read-only view of one bridge behavior_instance:
 // wake-up fades, sleep timers, scheduled scene recalls, switch bindings.
 // v1 is display-only: no field here is ever written back to the bridge.
@@ -25,6 +27,12 @@ type Automation struct {
 	Fade string
 	// ButtonCount is the number of configured buttons (switch bindings only).
 	ButtonCount int
+	// ScriptID identifies the bridge behavior family (wake-up, timer, button…).
+	// Retained (never displayed) so creates can reuse a sibling's script.
+	ScriptID string
+	// Config is the raw bridge configuration object. Edit round-trips modify a copy
+	// of this and PUT it back; it is never displayed and never committed anywhere.
+	Config json.RawMessage
 }
 
 // AutomationsByRoom groups automations by room ID.

@@ -48,6 +48,25 @@ type ToggleAutomationMsg struct {
 	AutomationID string
 }
 
+// EditAutomationMsg requests writing an edited schedule/fade to one automation
+type EditAutomationMsg struct {
+	AutomationID string
+	Edit         api.AutomationEdit
+}
+
+// AddAutomationMsg requests creating a disabled timer (room prefilled by UI)
+type AddAutomationMsg struct {
+	Name         string
+	RoomID       string
+	Hour, Minute int
+	Days         []string
+}
+
+// DeleteAutomationMsg requests deleting one automation (confirmed in UI)
+type DeleteAutomationMsg struct {
+	AutomationID string
+}
+
 // SceneActivatedMsg indicates a scene was activated
 type SceneActivatedMsg struct {
 	SceneID string

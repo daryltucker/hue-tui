@@ -94,6 +94,7 @@ On first run, the app will:
 | ----- | ----------------- |
 | `s`   | Open scenes modal |
 | `t`   | Open automations modal (space toggles on/off) |
+| `a` `d` | Add / delete automation (in automations modal) |
 | `/`   | Search lights     |
 | `Tab` | Toggle side panel |
 | `r`   | Refresh           |

@@ -15,8 +15,17 @@ type BridgeClient interface {
 	// GetAutomations retrieves all behavior_instance automations (read-only)
 	GetAutomations(ctx context.Context) ([]*models.Automation, error)
 
-	// SetAutomationEnabled flips one automation (first write op: PUT enabled flag)
+	// SetAutomationEnabled flips one automation (PUT enabled flag)
 	SetAutomationEnabled(ctx context.Context, id string, enabled bool) error
+
+	// SetAutomationConfig writes a modified configuration object (partial PUT)
+	SetAutomationConfig(ctx context.Context, id string, config map[string]any) error
+
+	// CreateAutomation posts a new disabled timer (POST behavior_instance)
+	CreateAutomation(ctx context.Context, req CreateAutomationRequest) (string, error)
+
+	// DeleteAutomation removes one automation by ID (DELETE)
+	DeleteAutomation(ctx context.Context, id string) error
 
 	// Light control methods
 	SetLightOn(ctx context.Context, lightID string, on bool) error
