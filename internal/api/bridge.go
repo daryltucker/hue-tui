@@ -12,6 +12,12 @@ type BridgeClient interface {
 	// FetchAll retrieves all rooms and scenes from the bridge
 	FetchAll(ctx context.Context) ([]*models.Room, []*models.Scene, error)
 
+	// GetAutomations retrieves all behavior_instance automations (read-only)
+	GetAutomations(ctx context.Context) ([]*models.Automation, error)
+
+	// SetAutomationEnabled flips one automation (first write op: PUT enabled flag)
+	SetAutomationEnabled(ctx context.Context, id string, enabled bool) error
+
 	// Light control methods
 	SetLightOn(ctx context.Context, lightID string, on bool) error
 	SetLightBrightness(ctx context.Context, lightID string, brightness int) error

@@ -17,6 +17,11 @@ type DataFetchedMsg struct {
 	Scenes []*models.Scene
 }
 
+// AutomationsFetchedMsg contains fetched automations (lazy, after DataFetchedMsg)
+type AutomationsFetchedMsg struct {
+	Automations []*models.Automation
+}
+
 // ErrorMsg indicates an error occurred
 type ErrorMsg struct {
 	Err error
@@ -29,6 +34,19 @@ type ShowScenesMsg struct {
 
 // HideScenesMsg requests hiding the scenes modal
 type HideScenesMsg struct{}
+
+// ShowAutomationsMsg requests showing the automations modal
+type ShowAutomationsMsg struct {
+	RoomID string // Filter automations to this room (empty = show all)
+}
+
+// HideAutomationsMsg requests hiding the automations modal
+type HideAutomationsMsg struct{}
+
+// ToggleAutomationMsg requests flipping one automation's enabled flag
+type ToggleAutomationMsg struct {
+	AutomationID string
+}
 
 // SceneActivatedMsg indicates a scene was activated
 type SceneActivatedMsg struct {

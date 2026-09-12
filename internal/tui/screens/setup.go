@@ -209,7 +209,10 @@ func (m SetupModel) renderBridgeList() string {
 	var b strings.Builder
 
 	if len(m.bridges) == 0 {
-		b.WriteString(styles.StyleTextMuted.Render("No bridges found.\n\n"))
+		// NOTE: no trailing newline inside Render(): LipGloss pads the empty
+		// line after it, indenting whatever is written next.
+		b.WriteString(styles.StyleTextMuted.Render("No bridges found."))
+		b.WriteString("\n\n")
 	} else {
 		b.WriteString("Found bridges:\n\n")
 		for i, bridge := range m.bridges {

@@ -101,6 +101,9 @@ type MainModel struct {
 	items         []listItem // Unified list of rooms and lights
 	lightToRoom   map[string]*models.Room
 
+	// Automations by room ID (from the lazy automations fetch; nil until loaded)
+	automationsByRoom map[string][]*models.Automation
+
 	showPanel   bool
 	searchMode  bool
 	searchInput textinput.Model
@@ -203,6 +206,12 @@ func (m *MainModel) SetData(rooms []*models.Room, scenes []*models.Scene) {
 	m.loading = false
 	m.scrollOffset = 0
 	m.rebuildLightList()
+}
+
+// SetAutomations stores automations for room badges and the side panel.
+// It is fed by the lazy automations fetch; nil (not yet loaded) clears badges.
+func (m *MainModel) SetAutomations(automations []*models.Automation) {
+	m.automationsByRoom = models.AutomationsByRoom(automations)
 }
 
 func (m *MainModel) SetLoading(loading bool) {
@@ -613,6 +622,13 @@ func (m MainModel) Update(msg tea.Msg, bridge api.BridgeClient, addPending Pendi
 			}
 			return m, func() tea.Msg { return messages.ShowScenesMsg{RoomID: roomID} }
 
+		case "t":
+			roomID := ""
+			if room := m.SelectedRoom(); room != nil {
+				roomID = room.ID
+			}
+			return m, func() tea.Msg { return messages.ShowAutomationsMsg{RoomID: roomID} }
+
 		case "/":
 			m.searchMode = true
 			m.searchInput.Focus()
@@ -788,6 +804,12 @@ func (m MainModel) renderRoomHeader(room *models.Room, selected bool) string {
 		avgBrightness := totalBrightness / lightsOn
 		summary += fmt.Sprintf(" • %d%%", avgBrightness)
 	}
+	if n := len(m.automationsByRoom[room.ID]); n > 0 {
+		summary += fmt.Sprintf(" • %d automation", n)
+		if n > 1 {
+			summary += "s"
+		}
+	}
 	summary += ")"
 
 	return fmt.Sprintf("%s%s %s", cursor, nameStyle.Render(room.Name), styleMuted.Render(summary))
@@ -948,7 +970,8 @@ func (m MainModel) renderPanel(panelWidth int) string {
 				// Temperature bar (153=cold to 500=warm)
 				content.WriteString(m.renderTempBar(int(light.Color.Mirek), barWidth))
 				content.WriteString("\n")
-				content.WriteString(styleMuted.Render("     cool ← → warm\n"))
+				content.WriteString(styleMuted.Render("     cool ← → warm"))
+				content.WriteString("\n")
 			}
 
 			content.WriteString("\n")
@@ -1070,7 +1093,10 @@ func (m MainModel) renderRoomPanel(panelWidth int) string {
 	}
 
 	// Lights list - scale max items with height
-	content.WriteString(styleMuted.Render("Lights:\n"))
+	// NOTE: never render a trailing "\n" inside Render(): LipGloss pads the
+	// empty line after it to the longest line's width, indenting the next row.
+	content.WriteString(styleMuted.Render("Lights:"))
+	content.WriteString("\n")
 	maxLights := 8
 	maxNameLen := panelWidth - 8
 	if maxNameLen < 12 {
@@ -1092,10 +1118,46 @@ func (m MainModel) renderRoomPanel(panelWidth int) string {
 		content.WriteString(fmt.Sprintf("  %s %s\n", icon, name))
 	}
 
+	// Automations (from the lazy automations fetch; absent until first load)
+	if autos := m.automationsByRoom[room.ID]; len(autos) > 0 {
+		content.WriteString("\n")
+		// NOTE: no trailing "\n" inside Render() (see Lights above).
+		content.WriteString(styleMuted.Render("Automations:"))
+		content.WriteString("\n")
+		maxAutos := 4
+		for i, a := range autos {
+			if i >= maxAutos {
+				content.WriteString(fmt.Sprintf("  ... +%d more (t to view)\n", len(autos)-maxAutos))
+				break
+			}
+			icon := styleLightOff.Render("○")
+			if a.Enabled {
+				icon = styleLightOn.Render("●")
+			}
+			text := a.Name
+			if a.Schedule != "" {
+				text += " • " + a.Schedule
+			}
+			// Hard cap from the panel geometry, not from maxNameLen: rows are
+			// "  ● " (4 cells) inside content width (panelWidth-4). Truncate the
+			// text to 2 cells SHORT of that, because LipGloss wraps any overflow
+			// flush-left and wide glyphs (•/…) make byte math approximate.
+			// (Previous attempt truncated to exactly content width: zero real
+			// margin, still wrapped. This one leaves genuine slack.)
+			maxText := panelWidth - 4 - 4 - 2
+			if len(text) > maxText {
+				text = text[:maxText-3] + "…"
+			}
+			content.WriteString(fmt.Sprintf("  %s %s\n", icon, text))
+		}
+		content.WriteString("\n")
+	}
+
 	// Controls hint
 	content.WriteString("\n")
 	content.WriteString(styleMuted.Render("←→ dim • space toggle"))
 
+	// Use panel width minus border padding
 	return stylePanel.Width(panelWidth - 4).Render(content.String())
 }
 
@@ -1433,6 +1495,7 @@ func (m MainModel) renderHelp() string {
 		styleHelpKey.Render("-/=") + " sat",
 		styleHelpKey.Render("a/x") + " room",
 		styleHelpKey.Render("s") + " scenes",
+		styleHelpKey.Render("t") + " automations",
 		styleHelpKey.Render("q") + " quit",
 	}
 

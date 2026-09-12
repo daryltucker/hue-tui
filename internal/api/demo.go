@@ -14,7 +14,9 @@ type DemoBridge struct {
 	rooms  []*models.Room
 	scenes []*models.Scene
 	lights map[string]*models.Light // ID -> Light for quick lookup
-	mu     sync.RWMutex
+	// Demo automations (seeded from demoAutomations in automations.go).
+	automations []*models.Automation
+	mu          sync.RWMutex
 }
 
 // NewDemoBridge creates a demo bridge with sample data
@@ -27,6 +29,7 @@ func NewDemoBridge() *DemoBridge {
 	if len(d.rooms) == 0 {
 		panic("DemoBridge: initializeDemoData failed to create rooms")
 	}
+	d.automations = copyAutomations(demoAutomations)
 	return d
 }
 

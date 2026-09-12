@@ -125,6 +125,23 @@ Sleep 250ms
 Enter
 Sleep 1200ms
 
+# Open automations viewer and browse
+Type "t"
+Sleep 800ms
+Down
+Sleep 250ms
+Down
+Sleep 250ms
+Up
+Sleep 300ms
+# Toggle selected automation off and back on (ends as started)
+Type " "
+Sleep 800ms
+Type " "
+Sleep 800ms
+Escape
+Sleep 400ms
+
 # Search/filter
 Type "/"
 Sleep 300ms

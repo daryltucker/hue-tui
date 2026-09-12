@@ -41,6 +41,7 @@ const (
 	ScreenSetup Screen = iota
 	ScreenMain
 	ScreenScenes
+	ScreenAutomations
 )
 
 // Model is the main application model
@@ -58,16 +59,18 @@ type Model struct {
 	pending   *PendingTracker
 
 	// Data
-	rooms  []*models.Room
-	scenes []*models.Scene
+	rooms       []*models.Room
+	scenes      []*models.Scene
+	automations []*models.Automation
 
 	// Current screen
 	screen Screen
 
 	// Screen models
-	setupScreen  screens.SetupModel
-	mainScreen   screens.MainModel
-	scenesScreen screens.ScenesModel
+	setupScreen       screens.SetupModel
+	mainScreen        screens.MainModel
+	scenesScreen      screens.ScenesModel
+	automationsScreen screens.AutomationsModel
 
 	// Window size
 	width  int
@@ -113,6 +116,7 @@ func NewModel(cfg *config.Config, demoMode bool) Model {
 	m.setupScreen = screens.NewSetupModel()
 	m.mainScreen = screens.NewMainModel(nil)
 	m.scenesScreen = screens.NewScenesModel()
+	m.automationsScreen = screens.NewAutomationsModel()
 
 	return m
 }
@@ -131,7 +135,7 @@ func (m Model) Init() tea.Cmd {
 		cmds = append(cmds, m.setupScreen.Init())
 	case ScreenMain:
 		debugf("Init: starting main screen, will fetch data")
-		cmds = append(cmds, m.mainScreen.Init(), m.fetchDataCmd())
+		cmds = append(cmds, m.mainScreen.Init(), m.fetchDataCmd(), m.fetchAutomationsCmd())
 	}
 
 	return tea.Batch(cmds...)
@@ -151,6 +155,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.mainScreen.SetSize(msg.Width, msg.Height)
 		m.setupScreen.SetSize(msg.Width, msg.Height)
 		m.scenesScreen.SetSize(msg.Width, msg.Height)
+		m.automationsScreen.SetSize(msg.Width, msg.Height)
 
 	case tea.KeyMsg:
 		// Global key handlers
@@ -178,7 +183,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 		m.screen = ScreenMain
 		m.mainScreen.SetLoading(true)
-		cmds = append(cmds, m.mainScreen.Init(), m.fetchDataCmd())
+		cmds = append(cmds, m.mainScreen.Init(), m.fetchDataCmd(), m.fetchAutomationsCmd())
 
 	case messages.DataFetchedMsg:
 		debugf("DataFetchedMsg received: %d rooms, %d scenes", len(msg.Rooms), len(msg.Scenes))
@@ -186,6 +191,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.scenes = msg.Scenes
 		m.mainScreen.SetData(m.rooms, m.scenes)
 		m.scenesScreen.SetScenes(m.scenes, m.rooms)
+		m.automationsScreen.SetAutomations(m.automations, m.rooms)
+		m.mainScreen.SetAutomations(m.automations)
 		debugf("SetData called, mainScreen.loading should be false now")
 
 		// Start event subscription (skip in demo mode - state changes are immediate)
@@ -251,6 +258,41 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.screen = ScreenMain
 		return m, nil
 
+	case messages.ShowAutomationsMsg:
+		m.screen = ScreenAutomations
+		m.automationsScreen.SetRoomFilter(msg.RoomID)
+		if m.automations == nil && m.bridge != nil {
+			// Lazy first fetch (read-only); rooms/scenset already loaded stay visible.
+			cmds = append(cmds, m.fetchAutomationsCmd())
+		} else {
+			m.automationsScreen.SetAutomations(m.automations, m.rooms)
+		}
+		return m, tea.Batch(cmds...)
+
+	case messages.HideAutomationsMsg:
+		m.screen = ScreenMain
+		return m, nil
+
+	case messages.AutomationsFetchedMsg:
+		debugf("AutomationsFetchedMsg received: %d automations", len(msg.Automations))
+		m.automations = msg.Automations
+		m.resolveAutomationRooms()
+		m.automationsScreen.SetAutomations(m.automations, m.rooms)
+		m.mainScreen.SetAutomations(m.automations)
+		return m, nil
+
+	case messages.ToggleAutomationMsg:
+		// No optimistic update: PUT+refetch is one RTT away and always truthful,
+		// so no rollback path needs to exist.
+		if m.bridge != nil {
+			for _, a := range m.automations {
+				if a.ID == msg.AutomationID {
+					cmds = append(cmds, m.toggleAutomationCmd(a.ID, !a.Enabled))
+					break
+				}
+			}
+		}
+
 	case messages.SceneActivatedMsg:
 		m.screen = ScreenMain
 		if m.bridge != nil {
@@ -259,7 +301,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case messages.RefreshMsg:
 		m.mainScreen.SetLoading(true)
-		cmds = append(cmds, m.mainScreen.Init(), m.fetchDataCmd())
+		cmds = append(cmds, m.mainScreen.Init(), m.fetchDataCmd(), m.fetchAutomationsCmd())
+		if m.bridge != nil {
+			cmds = append(cmds, m.fetchAutomationsCmd())
+		}
 
 	case messages.LightUpdateMsg:
 		// Handle real-time light updates from WebSocket
@@ -384,6 +429,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		var cmd tea.Cmd
 		m.scenesScreen, cmd = m.scenesScreen.Update(msg)
 		cmds = append(cmds, cmd)
+
+	case ScreenAutomations:
+		var cmd tea.Cmd
+		m.automationsScreen, cmd = m.automationsScreen.Update(msg)
+		cmds = append(cmds, cmd)
 	}
 
 	return m, tea.Batch(cmds...)
@@ -399,6 +449,8 @@ func (m Model) View() string {
 		view = m.mainScreen.View()
 	case ScreenScenes:
 		view = m.scenesScreen.View()
+	case ScreenAutomations:
+		view = m.automationsScreen.View()
 	default:
 		view = "Unknown screen"
 	}
@@ -431,6 +483,65 @@ func (m Model) fetchDataCmd() tea.Cmd {
 		}
 
 		return messages.DataFetchedMsg{Rooms: rooms, Scenes: scenes}
+	}
+}
+
+// fetchAutomationsCmd lazily fetches automations (read-only). It runs separately
+// from FetchAll so startup stays fast and rooms/scenes keep working on bridges
+// (or firmware) where behavior_instance is unavailable.
+func (m Model) fetchAutomationsCmd() tea.Cmd {
+	bridge := m.bridge
+	ctx := m.ctx
+	return func() tea.Msg {
+		if bridge == nil {
+			return messages.AutomationsFetchedMsg{Automations: nil}
+		}
+
+		automations, err := bridge.GetAutomations(ctx)
+		debugf("fetchAutomationsCmd: GetAutomations returned %d automations, err=%v", len(automations), err)
+		if err != nil {
+			// Silent nil (not ErrorMsg): rooms/scenes already report real failures, and a
+			// missing behavior endpoint just means an empty viewer. nil preserves retry
+			// on the next modal open; a successful empty fetch stays empty.
+			debugf("fetchAutomationsCmd failed silently, will retry on next open")
+			return messages.AutomationsFetchedMsg{Automations: nil}
+		}
+
+		return messages.AutomationsFetchedMsg{Automations: automations}
+	}
+}
+
+// resolveAutomationRooms fills RoomName from the loaded rooms.
+// The bridge only returns room resource IDs, so this runs app-side after fetch.
+func (m *Model) resolveAutomationRooms() {
+	byID := make(map[string]string, len(m.rooms))
+	for _, room := range m.rooms {
+		byID[room.ID] = room.Name
+	}
+	for _, a := range m.automations {
+		if name, ok := byID[a.RoomID]; ok {
+			a.RoomName = name
+		}
+	}
+}
+
+// toggleAutomationCmd flips one automation then refetches the list so the UI
+// always shows bridge truth (no optimistic state, no rollback logic).
+func (m Model) toggleAutomationCmd(id string, enabled bool) tea.Cmd {
+	bridge := m.bridge
+	ctx := m.ctx
+	return func() tea.Msg {
+		if bridge == nil {
+			return messages.ErrorMsg{Err: config.ErrNoBridges}
+		}
+		if err := bridge.SetAutomationEnabled(ctx, id, enabled); err != nil {
+			return messages.ErrorMsg{Err: err}
+		}
+		automations, err := bridge.GetAutomations(ctx)
+		if err != nil {
+			return messages.ErrorMsg{Err: err}
+		}
+		return messages.AutomationsFetchedMsg{Automations: automations}
 	}
 }
 
