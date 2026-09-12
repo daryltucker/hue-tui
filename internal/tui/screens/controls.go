@@ -2,13 +2,11 @@ package screens
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/angristan/hue-tui/internal/models"
 	"github.com/angristan/hue-tui/internal/tui/messages"
 	"github.com/angristan/hue-tui/internal/tui/styles"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 )
 
 // ControlsModel is the read-only controls modal: tap switches with per-button
@@ -122,17 +120,12 @@ func (m *ControlsModel) movePrev() {
 	}
 }
 
-// View renders the controls modal
+// View renders the controls modal via shared chrome (see modalchrome.go).
 func (m ControlsModel) View() string {
-	var b strings.Builder
-
-	b.WriteString(styles.StyleModalTitle.Render("Controls"))
-	b.WriteString("\n\n")
-
+	var rows []string
 	for i, item := range m.flatList {
 		if item.isHeader {
-			b.WriteString(styles.StyleRoomTitle.Render(item.device.Name))
-			b.WriteString("\n")
+			rows = append(rows, styles.StyleRoomTitle.Render(item.device.Name))
 			continue
 		}
 
@@ -148,30 +141,11 @@ func (m ControlsModel) View() string {
 		btn := item.button
 		line := nameStyle.Render(buttonLabel(btn)) + "  " +
 			detailStyle.Render(buttonDetail(btn))
-		b.WriteString(cursor + line + "\n")
+		rows = append(rows, cursor+line)
 	}
 
-	if len(m.flatList) == 0 {
-		b.WriteString(styles.StyleTextMuted.Render("No controls found"))
-		b.WriteString("\n")
-	}
-
-	b.WriteString("\n")
-	b.WriteString(styles.StyleHelp.Render("↑/↓ navigate • esc close"))
-
-	// Wrap in modal style - responsive width (60-80% of screen, 40-60 chars)
-	content := b.String()
-	modalWidth := m.width * 70 / 100
-	if modalWidth < 40 {
-		modalWidth = 40
-	}
-	if modalWidth > 60 {
-		modalWidth = 60
-	}
-	modal := styles.StyleModal.Width(modalWidth).Render(content)
-
-	// Center in screen
-	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, modal)
+	return modalChrome(m.width, m.height, "Controls", "No controls found",
+		"↑/↓ navigate • esc close", rows, nil)
 }
 
 // buttonLabel renders "2: scene_cycle".

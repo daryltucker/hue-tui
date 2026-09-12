@@ -638,25 +638,14 @@ func (m AutomationsModel) View() string {
 	}
 
 	b.WriteString("\n")
-	help := "↑/↓ navigate • space toggle • e edit • a add • d delete • esc close"
+	help := "↑/↓ navigate • space toggle • e edit\na add • d delete • esc close"
 	if m.editing || m.creating {
 		help = "tab field • enter save • esc cancel"
 	}
 	b.WriteString(styles.StyleHelp.Render(help))
 
-	// Wrap in modal style - responsive width (60-80% of screen, 40-60 chars)
-	content := b.String()
-	modalWidth := m.width * 70 / 100
-	if modalWidth < 40 {
-		modalWidth = 40
-	}
-	if modalWidth > 60 {
-		modalWidth = 60
-	}
-	modal := styles.StyleModal.Width(modalWidth).Render(content)
-
-	// Center in screen
-	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, modal)
+	// Shared frame (width clamp + centering); body above stays bespoke.
+	return modalFrame(m.width, m.height, b.String())
 }
 
 // editRow renders one form row: brackets mark the focused field, never a block.

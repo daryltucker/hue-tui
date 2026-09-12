@@ -1,13 +1,10 @@
 package screens
 
 import (
-	"strings"
-
 	"github.com/angristan/hue-tui/internal/models"
 	"github.com/angristan/hue-tui/internal/tui/messages"
 	"github.com/angristan/hue-tui/internal/tui/styles"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 )
 
 // ScenesModel is the scenes modal model
@@ -193,23 +190,16 @@ func (m *ScenesModel) movePrev() {
 	}
 }
 
-// View renders the scenes modal
+// View renders the scenes modal via shared chrome (see modalchrome.go).
 func (m ScenesModel) View() string {
-	var b strings.Builder
-
-	// Modal title - show room name if filtering
 	title := "Scenes"
 	if m.filterRoomName != "" {
 		title = m.filterRoomName + " Scenes"
 	}
-	b.WriteString(styles.StyleModalTitle.Render(title))
-	b.WriteString("\n\n")
-
-	// Scene list
+	var rows []string
 	for i, item := range m.flatList {
 		if item.isHeader {
-			b.WriteString(styles.StyleRoomTitle.Render(item.roomName))
-			b.WriteString("\n")
+			rows = append(rows, styles.StyleRoomTitle.Render(item.roomName))
 			continue
 		}
 
@@ -224,28 +214,9 @@ func (m ScenesModel) View() string {
 		if item.scene.IsDynamic {
 			name += " ◉"
 		}
-		b.WriteString(cursor + style.Render(name) + "\n")
+		rows = append(rows, cursor+style.Render(name))
 	}
 
-	if len(m.flatList) == 0 {
-		b.WriteString(styles.StyleTextMuted.Render("No scenes available"))
-		b.WriteString("\n")
-	}
-
-	b.WriteString("\n")
-	b.WriteString(styles.StyleHelp.Render("↑/↓ navigate • enter activate • d dynamic • esc close"))
-
-	// Wrap in modal style - responsive width (60-80% of screen, 40-60 chars)
-	content := b.String()
-	modalWidth := m.width * 70 / 100
-	if modalWidth < 40 {
-		modalWidth = 40
-	}
-	if modalWidth > 60 {
-		modalWidth = 60
-	}
-	modal := styles.StyleModal.Width(modalWidth).Render(content)
-
-	// Center in screen
-	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, modal)
+	return modalChrome(m.width, m.height, title, "No scenes available",
+		"↑/↓ navigate • enter run • d animate • esc", rows, nil)
 }
