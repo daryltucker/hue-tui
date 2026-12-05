@@ -1,3 +1,9 @@
+## [1.0.1](https://github.com/daryltucker/hue-tui/compare/v1.0.0...v1.0.1) (2026-12-05)
+
+### Bug Fixes
+
+* **api:** surface bridge 207 multi-status as readable partial errors ([0e94863](https://github.com/daryltucker/hue-tui/commit/0e9486333293926510129459045d4c97b4122f3d))
+
 # 1.0.0 (2026-12-05)
 
 ### Bug Fixes
