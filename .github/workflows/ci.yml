@@ -5,6 +5,12 @@ on:
     branches: [mainline, master]
   pull_request:
     branches: [mainline, master]
+  # Releases are cut MANUALLY, never per push (policy 2026-12-05, operator:
+  # "don't create new releases every 16s or something and GitHub hates us";
+  # measured: per-push releasing cut v1.0.0 + v1.0.1 in twelve minutes).
+  # Pushes run the gates; a release is cut deliberately with:
+  #   gh workflow run ci.yml --ref mainline
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -84,9 +90,10 @@ jobs:
     name: Release
     runs-on: ubuntu-latest
     needs: [commitlint, test, lint, build]
-    # Releases cut from mainline (the product branch, 2026-12-05); master is
-    # the pristine upstream anchor and does not carry releases.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/mainline'
+    # Releases cut from mainline (the product branch) ONLY on manual
+    # workflow_dispatch (2026-12-05 policy: no per-push release spam).
+    # master is the pristine upstream anchor and never carries releases.
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/mainline'
     outputs:
       new_release_version: ${{ steps.check.outputs.version }}
     steps:
