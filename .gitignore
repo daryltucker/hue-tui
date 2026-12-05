@@ -26,3 +26,9 @@ node_modules/
 package-lock.json
 package.json
 hue-debug.log
+
+# Agent tooling state (ivaldi edit journal + backups). Lives in the repo dir on
+# the operator host; never part of the tree. A repo-level entry so clones on
+# other machines do not depend on a global ~/.config/git/ignore (that one hides
+# it here, but `gofmt -l .` and other clones still see it).
+.ivaldi/
