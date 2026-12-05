@@ -819,7 +819,7 @@ func (m MainModel) View() string {
 
 	if len(m.items) == 0 {
 		if m.loading {
-			content.WriteString(fmt.Sprintf("  %s Loading lights...", m.spinner.View()))
+			fmt.Fprintf(&content, "  %s Loading lights...", m.spinner.View())
 		} else {
 			content.WriteString(styleMuted.Render("  No lights found"))
 		}
@@ -1030,7 +1030,7 @@ func (m MainModel) renderPanel(panelWidth int) string {
 
 	// Brightness
 	content.WriteString(styleMuted.Render("Brightness: "))
-	content.WriteString(fmt.Sprintf("%d%%\n", light.BrightnessPct()))
+	fmt.Fprintf(&content, "%d%%\n", light.BrightnessPct())
 	content.WriteString(m.renderBrightnessBar(light.BrightnessPct(), light.On, barWidth))
 	content.WriteString("\n\n")
 
@@ -1051,7 +1051,7 @@ func (m MainModel) renderPanel(panelWidth int) string {
 			if light.Color.Mirek > 0 {
 				kelvin := 1000000 / int(light.Color.Mirek)
 				content.WriteString(styleMuted.Render("Temp: "))
-				content.WriteString(fmt.Sprintf("%dK\n", kelvin))
+				fmt.Fprintf(&content, "%dK\n", kelvin)
 
 				// Temperature bar (153=cold to 500=warm)
 				content.WriteString(m.renderTempBar(int(light.Color.Mirek), barWidth))
@@ -1072,14 +1072,14 @@ func (m MainModel) renderPanel(panelWidth int) string {
 			// Hue (convert from 0-65535 to 0-360°)
 			hueDeg := int(float64(light.Color.Hue) / 65535.0 * 360.0)
 			content.WriteString(styleMuted.Render("Hue: "))
-			content.WriteString(fmt.Sprintf("%d°\n", hueDeg))
+			fmt.Fprintf(&content, "%d°\n", hueDeg)
 			content.WriteString(m.renderHueBar(hueDeg, barWidth))
 			content.WriteString("\n\n")
 
 			// Saturation (convert from 0-254 to 0-100%)
 			satPct := int(float64(light.Color.Saturation) / 254.0 * 100.0)
 			content.WriteString(styleMuted.Render("Saturation: "))
-			content.WriteString(fmt.Sprintf("%d%%\n", satPct))
+			fmt.Fprintf(&content, "%d%%\n", satPct)
 			content.WriteString(m.renderSatBar(satPct, hueDeg, barWidth))
 			content.WriteString("\n\n")
 
@@ -1095,12 +1095,12 @@ func (m MainModel) renderPanel(panelWidth int) string {
 			hueDeg, satPct := rgbToHueSat(r, g, bl)
 
 			content.WriteString(styleMuted.Render("Hue: "))
-			content.WriteString(fmt.Sprintf("%d°\n", hueDeg))
+			fmt.Fprintf(&content, "%d°\n", hueDeg)
 			content.WriteString(m.renderHueBar(hueDeg, barWidth))
 			content.WriteString("\n\n")
 
 			content.WriteString(styleMuted.Render("Saturation: "))
-			content.WriteString(fmt.Sprintf("%d%%\n", satPct))
+			fmt.Fprintf(&content, "%d%%\n", satPct)
 			content.WriteString(m.renderSatBar(satPct, hueDeg, barWidth))
 			content.WriteString("\n\n")
 
@@ -1168,7 +1168,7 @@ func (m MainModel) renderRoomPanel(panelWidth int) string {
 	if lightsOn > 0 {
 		avgBrightness := totalBrightness / lightsOn
 		content.WriteString(styleMuted.Render("Avg Brightness: "))
-		content.WriteString(fmt.Sprintf("%d%%\n", avgBrightness))
+		fmt.Fprintf(&content, "%d%%\n", avgBrightness)
 		content.WriteString(m.renderBrightnessBar(avgBrightness, true, barWidth))
 		content.WriteString("\n\n")
 	} else {
@@ -1190,7 +1190,7 @@ func (m MainModel) renderRoomPanel(panelWidth int) string {
 	}
 	for i, light := range room.Lights {
 		if i >= maxLights {
-			content.WriteString(fmt.Sprintf("  ... +%d more\n", len(room.Lights)-maxLights))
+			fmt.Fprintf(&content, "  ... +%d more\n", len(room.Lights)-maxLights)
 			break
 		}
 		icon := styleLightOff.Render("○")
@@ -1201,7 +1201,7 @@ func (m MainModel) renderRoomPanel(panelWidth int) string {
 		if len(name) > maxNameLen {
 			name = name[:maxNameLen-1] + "…"
 		}
-		content.WriteString(fmt.Sprintf("  %s %s\n", icon, name))
+		fmt.Fprintf(&content, "  %s %s\n", icon, name)
 	}
 
 	// Automations (from the lazy automations fetch; absent until first load)
@@ -1213,7 +1213,7 @@ func (m MainModel) renderRoomPanel(panelWidth int) string {
 		maxAutos := 4
 		for i, a := range autos {
 			if i >= maxAutos {
-				content.WriteString(fmt.Sprintf("  ... +%d more (t to view)\n", len(autos)-maxAutos))
+				fmt.Fprintf(&content, "  ... +%d more (t to view)\n", len(autos)-maxAutos)
 				break
 			}
 			icon := styleLightOff.Render("○")
@@ -1234,7 +1234,7 @@ func (m MainModel) renderRoomPanel(panelWidth int) string {
 			if len(text) > maxText {
 				text = text[:maxText-3] + "…"
 			}
-			content.WriteString(fmt.Sprintf("  %s %s\n", icon, text))
+			fmt.Fprintf(&content, "  %s %s\n", icon, text)
 		}
 		content.WriteString("\n")
 	}

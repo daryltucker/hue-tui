@@ -257,7 +257,7 @@ func (m SetupModel) renderManualEntry() string {
 func (m SetupModel) renderPairing() string {
 	var b strings.Builder
 
-	b.WriteString(fmt.Sprintf("%s Pairing with %s...\n\n", m.spinner.View(), m.pairingHost))
+	fmt.Fprintf(&b, "%s Pairing with %s...\n\n", m.spinner.View(), m.pairingHost)
 	b.WriteString(styles.StylePrimary.Render("Press the link button on your Hue bridge"))
 
 	return b.String()
