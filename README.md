@@ -142,7 +142,7 @@ Configuration is stored in `~/.config/hue-cli/config.json`:
 {
   "bridges": [
     {
-      "host": "192.168.1.100",
+      "host": "192.0.2.100",
       "username": "<app-key>",
       "bridge_id": "001788FFFE123456"
     }
