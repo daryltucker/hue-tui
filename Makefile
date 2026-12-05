@@ -1,4 +1,4 @@
-.PHONY: build run test clean install lint vhs demo
+.PHONY: build run test clean install lint vhs demo check fmt-check test-race vet hooks
 
 # Binary name
 BINARY=hue
@@ -52,6 +52,36 @@ test-coverage:
 	$(GOTEST) -v -coverprofile=coverage.out ./...
 	$(GOCMD) tool cover -html=coverage.out -o coverage.html
 
+# ---------------------------------------------------------------------------
+# Quality gate -- the local pre-commit primitive (ROADMAP Phase T)
+# ---------------------------------------------------------------------------
+
+# Non-destructive format check: fails if any MODULE package needs gofmt.
+# Scoped via `go list` (skips dot/underscore dirs) so tooling like .ivaldi/
+# backups never enters the check. Complements `fmt`, which rewrites in place.
+fmt-check:
+	@un=$$(gofmt -l $$(go list -f '{{.Dir}}' ./...)); if [ -n "$$un" ]; then echo "gofmt needed (run 'make fmt'):"; echo "$$un"; exit 1; fi
+
+# Tests under the race detector -- matches the CI `-race` gate.
+test-race:
+	$(GOTEST) -race ./...
+
+# check: format + vet + race tests + build. Lint is intentionally EXCLUDED:
+# local golangci-lint is broken against go1.27 (decisions.md 2026-09-12); CI
+# is the source of truth for lint. Devs and the pre-commit hook both call this.
+check: fmt-check vet test-race build
+	@echo "check: all local quality gates green"
+
+# ---------------------------------------------------------------------------
+# Hook installer -- per-clone opt-in (see .githooks/ and README "Git Hooks")
+# ---------------------------------------------------------------------------
+
+# Point THIS clone's hooks at the versioned .githooks/ directory. The hooks
+# chain to the host-wide sysadmin hooks (privacy + divergence) before running
+# the repo gates, so the override loses nothing host-wide.
+hooks:
+	@git config core.hooksPath .githooks && echo "hooks: core.hooksPath=.githooks (chained global + repo gates)"
+
 # Clean build artifacts
 clean:
 	$(GOCLEAN)
@@ -92,6 +122,10 @@ help:
 	@echo "  run          - Build and run"
 	@echo "  test         - Run tests"
 	@echo "  test-coverage- Run tests with coverage report"
+	@echo "  check        - Local quality gate: fmt-check + vet + test -race + build"
+	@echo "  fmt-check    - Fail if any file needs gofmt (non-destructive)"
+	@echo "  test-race    - Run tests with the race detector"
+	@echo "  hooks        - Install git hooks for this clone (core.hooksPath=.githooks)"
 	@echo "  clean        - Clean build artifacts"
 	@echo "  deps         - Download and tidy dependencies"
 	@echo "  install      - Install to GOPATH/bin"
