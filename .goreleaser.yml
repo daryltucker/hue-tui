@@ -51,7 +51,8 @@ changelog:
       - Merge branch
 
 release:
+  # Fork-as-product 2026-12-05: releases publish to OUR repo, not upstream's.
   github:
-    owner: angristan
+    owner: daryltucker
     name: hue-tui
   mode: keep-existing

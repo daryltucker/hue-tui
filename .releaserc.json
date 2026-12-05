@@ -1,5 +1,5 @@
 {
-  "branches": ["master"],
+  "branches": ["mainline"],
   "plugins": [
     "@semantic-release/commit-analyzer",
     "@semantic-release/release-notes-generator",
