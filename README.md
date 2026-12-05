@@ -15,7 +15,7 @@ A terminal-based Philips Hue control application written in Go.
 - **Light Control**: Toggle, brightness, color temperature
 - **Room Grouping**: Lights organized by room with group controls
 - **Scene Activation**: Browse and activate scenes, including dynamic (animated) recall
-- **Automations Viewer**: Browse wake-up / sleep / timer automations (read-only); rooms show counts
+- **Automations**: Browse wake-up / sleep / timer automations; toggle, add, edit and delete; rooms show counts
 - **Controls Viewer**: Browse tap-switch buttons with last events and bindings (read-only)
 - **Zones**: Hue zones as first-class rows with the same controls as rooms
 - **Mouse**: click-to-select and wheel-scroll in the list and all modals
@@ -63,47 +63,76 @@ On first run, the app will:
 2. Prompt you to press the link button on your bridge
 3. Save the connection credentials for future use
 
+If no bridges are found, select **Enter IP manually** (or press `m`) and type
+the bridge's address.
+
 ## Keybindings
 
 ### Navigation
 
-| Key       | Action              |
-| --------- | ------------------- |
-| `j` / `↓` | Move down           |
-| `k` / `↑` | Move up             |
-| `h` / `←` | Decrease brightness |
-| `l` / `→` | Increase brightness |
+| Key            | Action               |
+| -------------- | -------------------- |
+| `j` / `↓`      | Move down            |
+| `k` / `↑`      | Move up              |
+| `PgUp` / `PgDn` | Page up / down       |
+| `Home` / `End` | Jump to first / last |
+| `h` / `←`      | Decrease brightness  |
+| `l` / `→`      | Increase brightness  |
 
 ### Light Control
 
-| Key     | Action                   |
-| ------- | ------------------------ |
-| `Space` | Toggle light on/off      |
-| `0`     | Set brightness to 100%   |
-| `1-9`   | Set brightness to 10-90% |
-| `w`     | Warmer color temperature |
-| `c`     | Cooler color temperature |
+| Key       | Action                                            |
+| --------- | ------------------------------------------------- |
+| `Space`   | Toggle light on/off                               |
+| `0`       | Set brightness to 100%                            |
+| `1-9`     | Set brightness to 10-90%                          |
+| `w`       | Warmer color temperature                          |
+| `c`       | Cooler color temperature                          |
+| `[` / `]` | Decrease / increase hue (color-capable lights)    |
+| `-`       | Decrease saturation (color-capable lights)        |
+| `=` / `+` | Increase saturation (color-capable lights)        |
 
 ### Room Control
 
-| Key | Action                      |
-| --- | --------------------------- |
-| `a` | Turn all lights in room on  |
-| `x` | Turn all lights in room off |
+| Key       | Action                           |
+| --------- | -------------------------------- |
+| `a`       | Turn all lights in room on       |
+| `x`       | Turn all lights in room off      |
+| `Space`   | Toggle all lights in room on/off |
+| `h` / `l` | Dim / brighten all lights in room |
 
 ### Other
 
-| Key   | Action            |
-| ----- | ----------------- |
-| `s`   | Open scenes modal |
-| `d`   | Dynamic scene recall (in scenes modal) |
-| `t`   | Open automations modal (space toggles on/off) |
+| Key     | Action            |
+| ------- | ----------------- |
+| `s`     | Open scenes modal |
+| `d`     | Dynamic scene recall (in scenes modal) |
+| `t`     | Open automations modal (space toggles on/off) |
+| `e`     | Edit automation (in automations modal) |
 | `a` `d` | Add / delete automation (in automations modal) |
-| `C`   | Open controls modal |
-| `/`   | Search lights     |
-| `Tab` | Toggle side panel |
-| `r`   | Refresh           |
-| `q`   | Quit              |
+| `C`     | Open controls modal |
+| `/`     | Search lights     |
+| `Tab`   | Toggle side panel |
+| `r`     | Refresh           |
+| `q`     | Quit              |
+
+### Automations Modal
+
+The automations modal (`t`) manages the bridge's automations directly:
+
+| Key     | Action                                                                 |
+| ------- | ---------------------------------------------------------------------- |
+| `Space` | Toggle the selected automation on/off                                  |
+| `e`     | Edit the selected automation (time, days, fade; not switch bindings)   |
+| `a`     | Add a new timer (created disabled)                                     |
+| `d`     | Delete the selected automation (confirm with `y`, keep with `n`)       |
+| `Esc`   | Close                                                                  |
+
+While editing or adding, `Tab` moves between fields, `Enter` saves and `Esc`
+cancels. In the days field, `1`-`7` toggle Monday-Sunday, `Space` flips the
+day under the cursor, and `p` cycles the Weekdays → Weekends → Daily presets.
+Time and fade fields nudge with `↑`/`↓` (±15 minutes / fade presets), so
+nothing has to be typed.
 
 ## Configuration
 
@@ -129,12 +158,13 @@ Configuration is stored in `~/.config/hue-cli/config.json`:
 
 ## Tech Stack
 
-| Component      | Library                                                   |
-| -------------- | --------------------------------------------------------- |
-| TUI Framework  | [Bubble Tea](https://github.com/charmbracelet/bubbletea)  |
-| Styling        | [Lip Gloss](https://github.com/charmbracelet/lipgloss)    |
-| mDNS Discovery | [hashicorp/mdns](https://github.com/hashicorp/mdns)       |
-| WebSocket      | [gorilla/websocket](https://github.com/gorilla/websocket) |
+| Component        | Library                                                  |
+| ---------------- | -------------------------------------------------------- |
+| TUI Framework    | [Bubble Tea](https://github.com/charmbracelet/bubbletea) |
+| Styling          | [Lip Gloss](https://github.com/charmbracelet/lipgloss)   |
+| UI Components    | [Bubbles](https://github.com/charmbracelet/bubbles)      |
+| mDNS Discovery   | [hashicorp/mdns](https://github.com/hashicorp/mdns)      |
+| Real-time Events | Server-sent events over `net/http`                       |
 
 ## Project Structure
 
@@ -143,14 +173,17 @@ hue-tui/
 ├── cmd/hue/              Entry point
 └── internal/
     ├── api/              Hue Bridge V2 API client
-    │   ├── client.go     HTTP client
-    │   ├── discovery.go  mDNS + cloud discovery
-    │   ├── events.go     Server-sent events
-    │   └── pairing.go    Link button pairing
+    │   ├── client.go      HTTP client
+    │   ├── discovery.go   mDNS + cloud discovery
+    │   ├── events.go      Server-sent events
+    │   ├── pairing.go     Link button pairing
+    │   ├── automations.go Automations API + demo fixtures
+    │   ├── controls.go    Tap-switch controls API + demo fixtures
+    │   └── demo.go        Simulated bridge for --demo
     ├── config/           Configuration management
-    ├── models/           Data models (Light, Room, Scene, Color)
+    ├── models/           Data models (Light, Room, Scene, Automation, Control, Color)
     └── tui/              Terminal UI
-        ├── screens/      Setup, Main, Scenes screens
+        ├── screens/      Setup, Main, Scenes, Automations, Controls screens
         ├── components/   Reusable UI components
         ├── styles/       Color theme
         └── messages/     Cross-screen messages
@@ -174,6 +207,34 @@ make lint
 # Format
 make fmt
 ```
+
+### Demo Mode
+
+Run the full UI against a simulated bridge - no Hue hardware required:
+
+```bash
+make demo          # equivalent: ./hue --demo  (or set HUE_DEMO=1)
+```
+
+The demo animation at the top of this README is recorded from
+`demo/demo.tape` with [VHS](https://github.com/charmbracelet/vhs):
+
+```bash
+make vhs           # requires vhs and ffmpeg
+```
+
+### Git Hooks
+
+Once per clone, install the versioned hooks:
+
+```bash
+make hooks         # git config core.hooksPath .githooks
+```
+
+They chain to the host-wide privacy/divergence hooks when present, then run
+`make check` (fmt-check, vet, race tests, build) at commit and push time and
+reject LLM-ish typography in staged prose files. Bypass is deliberately easy:
+`--no-verify`.
 
 ## License
 
