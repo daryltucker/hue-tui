@@ -1,7 +1,11 @@
 package api
 
 import (
+	"context"
 	"math"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -118,5 +122,66 @@ func TestHSToXY_HueWrap(t *testing.T) {
 	if math.Abs(x0-xMax) > epsilon || math.Abs(y0-yMax) > epsilon {
 		t.Errorf("Hue wrap: (0)=(%v,%v) vs (65535)=(%v,%v) differ too much",
 			x0, y0, xMax, yMax)
+	}
+}
+
+func TestWriteResponseErr(t *testing.T) {
+	tests := []struct {
+		name   string
+		status int
+		body   string
+		want   string
+	}{
+		{
+			name:   "207 multi-status surfaces the bridge description",
+			status: 207,
+			body:   `{"errors": [{"description": "device (light) abc has communication issues, command (.on.on) may not have effect", "error_code": "communication_error"}], "data": [{"rid": "abc", "rtype": "light"}]}`,
+			want:   "bridge partial: device (light) abc has communication issues, command (.on.on) may not have effect",
+		},
+		{
+			name:   "400 with a parsed body upgrades to the description",
+			status: 400,
+			body:   `{"errors": [{"description": "body not acceptable"}]}`,
+			want:   "API error (status 400): body not acceptable",
+		},
+		{
+			name:   "unparseable body keeps the raw error",
+			status: 502,
+			body:   `<html>bad gateway</html>`,
+			want:   "API error (status 502): <html>bad gateway</html>",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := writeResponseErr(tt.status, []byte(tt.body))
+			if got == nil || got.Error() != tt.want {
+				t.Errorf("writeResponseErr(%d) = %v, want %q", tt.status, got, tt.want)
+			}
+		})
+	}
+}
+
+// TestSetLightOn_MultiStatus locks the 2026-12-05 live finding: a bulb with
+// Zigbee communication issues answers writes with 207 + a communication_error
+// entry. The TUI must show the bridge's description, not the raw JSON body
+// (which overflowed the 80-column status line and buried the complaint).
+func TestSetLightOn_MultiStatus(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusMultiStatus)
+		_, _ = w.Write([]byte(`{"errors": [{"description": "device (light) lid has communication issues, command (.on.on) may not have effect", "error_code": "communication_error"}], "data": [{"rid": "lid", "rtype": "light"}]}`))
+	}))
+	defer srv.Close()
+
+	bridge := NewHueBridge(strings.TrimPrefix(srv.URL, "https://"), "k", "b")
+	err := bridge.SetLightOn(context.Background(), "lid", true)
+	if err == nil {
+		t.Fatal("expected an error on 207, got nil")
+	}
+	if !strings.Contains(err.Error(), "bridge partial") || !strings.Contains(err.Error(), "communication issues") {
+		t.Errorf("error should surface the bridge description, got: %v", err)
+	}
+	if strings.Contains(err.Error(), `{"`) {
+		t.Errorf("error should not dump the raw JSON body, got: %v", err)
 	}
 }

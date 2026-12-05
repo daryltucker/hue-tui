@@ -78,6 +78,30 @@ type apiResponse struct {
 	} `json:"errors"`
 }
 
+// writeResponseErr turns a non-200 write response into an error a human can
+// read off the TUI status line.
+//
+// CLIP v2 write calls can answer 207 Multi-Status: the bridge accepted the
+// command but a device reported it could not carry it out (measured live
+// 2026-12-05: a bulb with Zigbee "communication issues" answered a no-op PUT
+// with 207 + "command (.on.on) may not have effect"). That is a PARTIAL
+// outcome, not a transport failure: surface the bridge's own description
+// instead of dumping the raw JSON body into the status line, where it both
+// overflowed 80 columns and buried the actual complaint. Other non-200
+// statuses keep the raw-body error, upgraded to the parsed description when
+// the body parses.
+func writeResponseErr(statusCode int, body []byte) error {
+	var parsed apiResponse
+	parsedOK := json.Unmarshal(body, &parsed) == nil && len(parsed.Errors) > 0
+	if statusCode == http.StatusMultiStatus && parsedOK {
+		return fmt.Errorf("bridge partial: %s", parsed.Errors[0].Description)
+	}
+	if parsedOK {
+		return fmt.Errorf("API error (status %d): %s", statusCode, parsed.Errors[0].Description)
+	}
+	return fmt.Errorf("API error (status %d): %s", statusCode, string(body))
+}
+
 // GetLights retrieves all lights from the bridge
 func (b *HueBridge) GetLights(ctx context.Context) (lights []*models.Light, err error) {
 	resp, err := b.doRequest(ctx, "GET", "/clip/v2/resource/light", nil)
@@ -481,7 +505,7 @@ func (b *HueBridge) setLightState(ctx context.Context, lightID, bodyStr string) 
 
 	if resp.StatusCode != http.StatusOK {
 		bodyBytes, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API error (status %d): %s", resp.StatusCode, string(bodyBytes))
+		return writeResponseErr(resp.StatusCode, bodyBytes)
 	}
 
 	return nil
@@ -503,7 +527,7 @@ func (b *HueBridge) SetGroupedLightOn(ctx context.Context, groupedLightID string
 
 	if resp.StatusCode != http.StatusOK {
 		bodyBytes, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API error (status %d): %s", resp.StatusCode, string(bodyBytes))
+		return writeResponseErr(resp.StatusCode, bodyBytes)
 	}
 
 	return nil
@@ -535,7 +559,7 @@ func (b *HueBridge) recallScene(ctx context.Context, sceneID, action string) (er
 
 	if resp.StatusCode != http.StatusOK {
 		bodyBytes, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API error (status %d): %s", resp.StatusCode, string(bodyBytes))
+		return writeResponseErr(resp.StatusCode, bodyBytes)
 	}
 
 	return nil
