@@ -23,7 +23,10 @@ builds:
       - -X main.date={{.Date}}
 
 archives:
-  - format: tar.gz
+  # 'formats' (plural, list) replaced 'format' in goreleaser v2.6; the old
+  # keys are deprecated and make 'goreleaser check' fail outright (renamed
+  # 2026-12-08; check + full snapshot re-run verified).
+  - formats: ["tar.gz"]
     name_template: >-
       {{ .ProjectName }}_
       {{- .Version }}_
@@ -31,7 +34,7 @@ archives:
       {{- .Arch }}
     format_overrides:
       - goos: windows
-        format: zip
+        formats: ["zip"]
 
 checksum:
   name_template: "checksums.txt"
