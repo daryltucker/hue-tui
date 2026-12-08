@@ -2,6 +2,7 @@ package screens
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"sort"
@@ -683,28 +684,33 @@ func (m MainModel) Update(msg tea.Msg, bridge api.BridgeClient, addPending Pendi
 				cmds = append(cmds, m.setColorHSCmd(bridge, light.ID, light.Color.Hue, light.Color.Saturation))
 			}
 
-		case "a":
-			if room := m.SelectedRoom(); room != nil && room.GroupedLightID != "" {
+		case "a", "x":
+			// Room on/off (a=on, x=off). The guard used to SILENTLY no-op when
+			// the selection wasn't in a room with a bridge group (no else -
+			// Finding 3, 2026-12-08, operator live test). Now the failure
+			// explains itself through the same error channel the rest of the
+			// app uses; the banner clears on the next keypress (Finding 1
+			// fix, same day).
+			on := msg.String() == "a"
+			room := m.SelectedRoom()
+			switch {
+			case room == nil:
+				cmds = append(cmds, func() tea.Msg {
+					return messages.ErrorMsg{Err: errors.New("no room selected - j/k onto a room's lights first")}
+				})
+			case room.GroupedLightID == "":
+				cmds = append(cmds, func() tea.Msg {
+					return messages.ErrorMsg{Err: fmt.Errorf("room %q has no grouped_light service - room on/off unavailable", room.Name)}
+				})
+			default:
 				for _, l := range room.Lights {
-					l.On = true
+					l.On = on
 					if addPending != nil {
-						addPending(l.ID, "on", true, DirExact)
+						addPending(l.ID, "on", on, DirExact)
 					}
 				}
 				room.UpdateState()
-				cmds = append(cmds, m.setGroupOnCmd(bridge, room.GroupedLightID, true))
-			}
-
-		case "x":
-			if room := m.SelectedRoom(); room != nil && room.GroupedLightID != "" {
-				for _, l := range room.Lights {
-					l.On = false
-					if addPending != nil {
-						addPending(l.ID, "on", false, DirExact)
-					}
-				}
-				room.UpdateState()
-				cmds = append(cmds, m.setGroupOnCmd(bridge, room.GroupedLightID, false))
+				cmds = append(cmds, m.setGroupOnCmd(bridge, room.GroupedLightID, on))
 			}
 
 		case "s":
@@ -1579,7 +1585,10 @@ func (m MainModel) renderHelp() string {
 		styleHelpKey.Render("w/c") + " temp",
 		styleHelpKey.Render("[]") + " hue",
 		styleHelpKey.Render("-/=") + " sat",
-		styleHelpKey.Render("a/x") + " room",
+		// Finding 3 (2026-12-08): the ambiguous "a/x room" hint never said
+		// which key does what - name both explicitly.
+		styleHelpKey.Render("a") + " room on",
+		styleHelpKey.Render("x") + " room off",
 		styleHelpKey.Render("s") + " scenes",
 		styleHelpKey.Render("t") + " automations",
 		styleHelpKey.Render("C") + " controls",
