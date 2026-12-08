@@ -237,7 +237,9 @@ verify the wiring on your clone (host hooks present, no local `core.hooksPath`
 override, repo hooks executable). On a host without the user-wide system, the
 repo gates can still be enabled manually:
 `git config core.hooksPath .githooks` - but prefer the dispatcher setup where
-it exists, since a manual override bypasses the host-wide checks. Bypass is
+it exists, since a manual override bypasses the host-wide checks. `make
+hooks` recognizes that manual state and verifies the repo gates
+(reporting host-wide checks absent) instead of failing it. Bypass is
 deliberately easy everywhere: `--no-verify`.
 
 ### UI Screenshots

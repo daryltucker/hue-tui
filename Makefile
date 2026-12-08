@@ -81,11 +81,30 @@ check: fmt-check vet test-race build
 # This target VERIFIES that wiring on this clone. It deliberately does NOT
 # set a local core.hooksPath: a local override replaces the global hooks and
 # breaks the dispatcher pattern.
+# Documented exception (README "Git Hooks"): on a host WITHOUT the user-wide
+# system, `git config core.hooksPath .githooks` is the manual opt-in. That
+# state verifies OK here - repo gates active, host-wide checks reported
+# absent. (Cold audit 2026-12-08, should-fix 2: the verifier used to FAIL
+# the exact setup the README documents.)
 hooks:
 	@gp="$$(git config --global --get core.hooksPath)"; \
 	lp="$$(git config --local --get core.hooksPath)"; \
+	if [ -n "$$lp" ]; then lp_dir="$$(cd "$$lp" 2>/dev/null && pwd)"; else lp_dir=""; fi; \
+	repo_dir="$$(pwd)/.githooks"; \
 	if [ -z "$$gp" ] || [ ! -x "$$gp/dispatcher" ]; then \
-		echo "hooks: FAIL - no dispatcher at the global core.hooksPath ('$$gp'); host hook system not installed on this machine"; exit 1; \
+		if [ -n "$$lp" ] && [ "$$lp_dir" != "$$repo_dir" ]; then \
+			echo "hooks: FAIL - local core.hooksPath is set ('$$lp') but does not resolve to .githooks; the repo gates will not run. Fix: git config core.hooksPath .githooks"; exit 1; \
+		fi; \
+		if [ -z "$$gp" ] && [ "$$lp_dir" = "$$repo_dir" ]; then \
+			if [ -x .githooks/pre-commit ] && [ -x .githooks/pre-push ]; then \
+				echo "hooks: OK - manual opt-in verified (local core.hooksPath=.githooks; no host dispatcher on this machine, so host-wide checks do not run)"; exit 0; \
+			fi; \
+			echo "hooks: FAIL - manual opt-in is set (core.hooksPath=.githooks) but .githooks/ hooks are missing or not executable"; exit 1; \
+		fi; \
+		if [ -z "$$gp" ]; then \
+			echo "hooks: FAIL - no hook wiring detected. Install the host hook system (global core.hooksPath -> dispatcher), or enable the documented manual opt-in: git config core.hooksPath .githooks"; exit 1; \
+		fi; \
+		echo "hooks: FAIL - core.hooksPath is set ('$$gp') but there is no executable dispatcher there; host hook system broken. Fix: reinstall it, or unset it and use the manual opt-in"; exit 1; \
 	fi; \
 	if [ -n "$$lp" ]; then \
 		echo "hooks: FAIL - local core.hooksPath is set ('$$lp'); it replaces the global hooks. Fix: git config --unset core.hooksPath"; exit 1; \
