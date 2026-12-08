@@ -165,12 +165,24 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.controlsScreen.SetSize(msg.Width, msg.Height)
 
 	case tea.KeyMsg:
+		// User input acknowledges the standing error: clear it BEFORE dispatch
+		// so the banner reflects the outcome of the LAST action, never a stale
+		// one (Finding 1, 2026-12-08: no clear path existed - a bridge error
+		// stuck until quit and masked newer failures). Errors caused by THIS
+		// action arrive asynchronously as ErrorMsg and re-set m.err.
+		m.err = nil
 		// Global key handlers
 		switch msg.String() {
 		case "ctrl+c":
 			m.cancel()
 			return m, tea.Quit
 		}
+
+	case tea.MouseMsg:
+		// Mouse is user input too - same acknowledgment semantics as keys.
+		// No dispatch handling here: the generic screen routing at the end of
+		// Update forwards the message untouched to the active screen.
+		m.err = nil
 
 	case messages.BridgeConnectedMsg:
 		// Bridge connection successful
