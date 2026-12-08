@@ -240,6 +240,14 @@ repo gates can still be enabled manually:
 it exists, since a manual override bypasses the host-wide checks. Bypass is
 deliberately easy everywhere: `--no-verify`.
 
+### UI Screenshots
+
+`make ui-shots` drives the TUI through its key screens with
+[VHS](https://github.com/charmbracelet/vhs) and writes one PNG per screen to
+`build/screens/` (git-ignored) - for visual review of layout, colors,
+truncation and alignment instead of reading ASCII dumps. Requires `vhs` on
+PATH; the recorded GIF in the same directory is a byproduct.
+
 ## License
 
 MIT

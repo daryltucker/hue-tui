@@ -1,4 +1,4 @@
-.PHONY: build run test clean install lint vhs demo check fmt-check test-race vet hooks
+.PHONY: build run test clean install lint vhs demo ui-shots check fmt-check test-race vet hooks
 
 # Binary name
 BINARY=hue
@@ -139,6 +139,7 @@ help:
 	@echo "  fmt-check    - Fail if any file needs gofmt (non-destructive)"
 	@echo "  test-race    - Run tests with the race detector"
 	@echo "  hooks        - Verify hook wiring (host dispatcher + repo .githooks, no local override)"
+	@echo "  ui-shots     - Render key-screen PNGs to build/screens/ (requires vhs)"
 	@echo "  clean        - Clean build artifacts"
 	@echo "  deps         - Download and tidy dependencies"
 	@echo "  install      - Install to GOPATH/bin"
@@ -156,3 +157,14 @@ vhs: build
 # Run in demo mode
 demo: build
 	./$(BINARY) --demo
+
+# ---------------------------------------------------------------------------
+# UI screenshots -- render the key screens to PNGs for visual review
+# ---------------------------------------------------------------------------
+
+# Drive the TUI through its key screens with VHS and write one PNG per screen
+# to build/screens/ (git-ignored), for judging layout, colors, truncation and
+# alignment visually. The GIF in the same dir is a byproduct. Requires vhs:
+# https://github.com/charmbracelet/vhs
+ui-shots: build
+	vhs demo/ui-screens.tape
