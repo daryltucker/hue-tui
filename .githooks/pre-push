@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
-# Hue pre-push: host-wide disclosure backstop FIRST, then the repo quality gate.
-#
-# CHAINING, NOT REPLACING  (full argument in .githooks/pre-commit header)
+# Hue pre-push: repo quality gate on every push. Host-wide checks run BEFORE
+# this hook (dispatcher pattern - the full argument lives in the
+# .githooks/pre-commit header; calling the global hooks from here would
+# recurse: repo -> dispatcher -> repo).
 #
 # STAGES
-#   1. global pre-push: whole-tracked-tree privacy scan when the destination
-#      is a public forge. Receives the remote name/url args git supplies.
-#   2. quality: `make check` on EVERY push, ANY destination. A red gate is
+#   1. quality: `make check` on EVERY push, ANY destination. A red gate is
 #      your problem before it is anyone else's, and this is also the release
 #      gate: git has NO native pre-tag hook (verified on git 2.56.1), so
 #      pushing a tag - how releases leave the building - passes through here.
@@ -16,25 +15,10 @@
 # BYPASS: git push --no-verify (deliberately easy; host-wide policy).
 
 set -u
-REMOTE_NAME="${1:-}"
-REMOTE_URL="${2:-}"
 
 fail() { echo "pre-push: $*" >&2; exit 1; }
 
-# --- 1. chain the global hooks -------------------------------------------------
-GLOBAL_HOOKS="$(git config --global core.hooksPath 2>/dev/null || true)"
-if [ -n "$GLOBAL_HOOKS" ]; then
-    if [ -f "$GLOBAL_HOOKS/pre-push" ]; then
-        "$GLOBAL_HOOKS/pre-push" "$REMOTE_NAME" "$REMOTE_URL" || fail "global pre-push refused (see output above)"
-    else
-        echo "pre-push: global hooksPath is set but $GLOBAL_HOOKS/pre-push is missing - NOT scanning." >&2
-        exit 1
-    fi
-else
-    echo "pre-push: no global core.hooksPath on this host - repo gate only." >&2
-fi
-
-# --- 2. quality gate -------------------------------------------------------------
+# --- 1. quality gate -------------------------------------------------------------
 grep -Eq '^check:' Makefile 2>/dev/null || fail "Makefile declares no check: target; cannot gate this repo"
 command -v make >/dev/null 2>&1 || fail "make is missing; cannot run the quality gate"
 timeout -k 10 300 make check >&2 || fail "make check failed - fix before pushing (or --no-verify, deliberately)"

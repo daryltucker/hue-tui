@@ -73,14 +73,27 @@ check: fmt-check vet test-race build
 	@echo "check: all local quality gates green"
 
 # ---------------------------------------------------------------------------
-# Hook installer -- per-clone opt-in (see .githooks/ and README "Git Hooks")
+# Hook wiring verification -- dispatcher pattern (see README "Git Hooks")
 # ---------------------------------------------------------------------------
 
-# Point THIS clone's hooks at the versioned .githooks/ directory. The hooks
-# chain to the host-wide sysadmin hooks (privacy + divergence) before running
-# the repo gates, so the override loses nothing host-wide.
+# The host sets core.hooksPath GLOBALLY at a dispatcher that runs host-wide
+# checks (privacy, divergence) and then execs this repo's .githooks/<name>.
+# This target VERIFIES that wiring on this clone. It deliberately does NOT
+# set a local core.hooksPath: a local override replaces the global hooks and
+# breaks the dispatcher pattern.
 hooks:
-	@git config core.hooksPath .githooks && echo "hooks: core.hooksPath=.githooks (chained global + repo gates)"
+	@gp="$$(git config --global --get core.hooksPath)"; \
+	lp="$$(git config --local --get core.hooksPath)"; \
+	if [ -z "$$gp" ] || [ ! -x "$$gp/dispatcher" ]; then \
+		echo "hooks: FAIL - no dispatcher at the global core.hooksPath ('$$gp'); host hook system not installed on this machine"; exit 1; \
+	fi; \
+	if [ -n "$$lp" ]; then \
+		echo "hooks: FAIL - local core.hooksPath is set ('$$lp'); it replaces the global hooks. Fix: git config --unset core.hooksPath"; exit 1; \
+	fi; \
+	if [ ! -x .githooks/pre-commit ] || [ ! -x .githooks/pre-push ]; then \
+		echo "hooks: FAIL - .githooks/ hooks missing or not executable"; exit 1; \
+	fi; \
+	echo "hooks: OK - dispatcher pattern verified (host checks + repo gates, no local override)"
 
 # Clean build artifacts
 clean:
@@ -125,7 +138,7 @@ help:
 	@echo "  check        - Local quality gate: fmt-check + vet + test -race + build"
 	@echo "  fmt-check    - Fail if any file needs gofmt (non-destructive)"
 	@echo "  test-race    - Run tests with the race detector"
-	@echo "  hooks        - Install git hooks for this clone (core.hooksPath=.githooks)"
+	@echo "  hooks        - Verify hook wiring (host dispatcher + repo .githooks, no local override)"
 	@echo "  clean        - Clean build artifacts"
 	@echo "  deps         - Download and tidy dependencies"
 	@echo "  install      - Install to GOPATH/bin"

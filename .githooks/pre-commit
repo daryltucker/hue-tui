@@ -1,24 +1,26 @@
 #!/usr/bin/env bash
-# Hue pre-commit: host-wide disclosure/divergence hooks FIRST, then repo gates.
+# Hue pre-commit: repo quality gates. Host-wide checks run BEFORE this hook.
 #
-# CHAINING, NOT REPLACING
-#   A per-repo core.hooksPath override REPLACES the global hooks. On hosts
-#   where the global path points at the host-wide hooks repo (privacy scan
-#   of staged lines + behind-upstream divergence check), this hook runs them
-#   first so host-wide protection survives the override. A hooksPath override
-#   WITHOUT chaining silently drops the global hooks; chaining is the fix.
+# HOW THE HOST HOOKS FIT (dispatcher pattern)
+#   The host sets core.hooksPath globally at the host hooks directory; a
+#   dispatcher there runs the host-wide checks (privacy scan of staged lines,
+#   behind-upstream divergence refusal) and then execs THIS file. So this hook
+#   must NOT call the global hooks itself - that would recurse (repo hook ->
+#   dispatcher -> repo hook -> ...). The manual chaining this file used to do
+#   is gone for exactly that reason. Host checks first, repo gates second,
+#   each exactly once.
 #
-# SETUP (once per clone; versioned via `make hooks`):
-#   make hooks   # git config core.hooksPath .githooks
+# SETUP: none per clone. The global hooksPath is host infrastructure; this
+#   repo's .githooks/ is tracked and the dispatcher finds it automatically.
+#   `make hooks` VERIFIES the wiring (global set, no local override, hooks
+#   executable) - it does not configure anything.
 #
 # STAGES
-#   1. global hooks: privacy scan of staged lines (public-remote repos) +
-#      behind-upstream divergence refusal.
-#   2. quality: `make check` = fmt-check + vet + test -race + build.
+#   1. quality: `make check` = fmt-check + vet + test -race + build.
 #      Measured 2026-12-05 warm: ~1s total (fmt .19 / vet .30 / build .13 /
 #      race .16), so gating every commit is affordable. Cold caches are
 #      bounded by the timeout below.
-#   3. typography: LLM-ish punctuation rejected in staged PROSE files
+#   2. typography: LLM-ish punctuation rejected in staged PROSE files
 #      (.md/.txt): published surfaces use ASCII punctuation only.
 #      Scope note: UI glyphs in .go files (the em-dash "never pressed"
 #      placeholder, the ellipsis truncation mark) are product design and
@@ -32,27 +34,12 @@ set -u
 
 fail() { echo "pre-commit: $*" >&2; exit 1; }
 
-# --- 1. chain the global hooks -------------------------------------------------
-GLOBAL_HOOKS="$(git config --global core.hooksPath 2>/dev/null || true)"
-if [ -n "$GLOBAL_HOOKS" ]; then
-    if [ -f "$GLOBAL_HOOKS/pre-commit" ]; then
-        "$GLOBAL_HOOKS/pre-commit" || fail "global pre-commit refused (see output above)"
-    else
-        # An absent scanner must be loud, per the sysadmin hooks README: a hook
-        # that silently does nothing is worse than no hook.
-        echo "pre-commit: global hooksPath is set but $GLOBAL_HOOKS/pre-commit is missing - NOT scanning." >&2
-        exit 1
-    fi
-else
-    echo "pre-commit: no global core.hooksPath on this host - repo gates only." >&2
-fi
-
-# --- 2. quality gate -------------------------------------------------------------
+# --- 1. quality gate -------------------------------------------------------------
 grep -Eq '^check:' Makefile 2>/dev/null || fail "Makefile declares no check: target; cannot gate this repo"
 command -v make >/dev/null 2>&1 || fail "make is missing; cannot run the quality gate"
 timeout -k 10 300 make check >&2 || fail "make check failed - fix before committing (or --no-verify, deliberately)"
 
-# --- 3. typography gate (staged prose files) ------------------------------------
+# --- 2. typography gate (staged prose files) ------------------------------------
 violations=0
 while IFS= read -r file; do
     [ -f "$file" ] || continue

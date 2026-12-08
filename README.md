@@ -225,16 +225,20 @@ make vhs           # requires vhs and ffmpeg
 
 ### Git Hooks
 
-Once per clone, install the versioned hooks:
+The repository tracks its hooks in `.githooks/`. On development hosts where
+the user-wide hook system is installed (git's `core.hooksPath` set globally),
+a dispatcher there runs the host-wide privacy and divergence checks first,
+then these repo gates: `make check` (fmt-check, vet, race tests, build) at
+commit and push time, plus rejection of LLM-ish typography in staged prose
+files.
 
-```bash
-make hooks         # git config core.hooksPath .githooks
-```
-
-They chain to the host-wide privacy/divergence hooks when present, then run
-`make check` (fmt-check, vet, race tests, build) at commit and push time and
-reject LLM-ish typography in staged prose files. Bypass is deliberately easy:
-`--no-verify`.
+No per-clone installation is needed under that setup - run `make hooks` to
+verify the wiring on your clone (host hooks present, no local `core.hooksPath`
+override, repo hooks executable). On a host without the user-wide system, the
+repo gates can still be enabled manually:
+`git config core.hooksPath .githooks` - but prefer the dispatcher setup where
+it exists, since a manual override bypasses the host-wide checks. Bypass is
+deliberately easy everywhere: `--no-verify`.
 
 ## License
 
