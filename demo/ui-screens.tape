@@ -1,5 +1,8 @@
 # UI screens tape for hue-tui - renders the key screens to PNGs for visual
 # review (layout, colors, truncation, alignment). Run via: make ui-shots
+# Fixtures only by design: this tape drives ./hue --demo (synthetic data from
+# internal/api/demo.go). Real device names are private - never point visual
+# tooling at a live bridge.
 # PNGs land in build/screens/ (git-ignored); the GIF is a byproduct.
 #
 # Navigation sequences are proven in demo/demo.tape (room/light row order:
