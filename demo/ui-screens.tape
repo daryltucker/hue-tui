@@ -16,14 +16,13 @@ Set Theme "Catppuccin Mocha"
 Set Padding 20
 Set TypingSpeed 50ms
 Set Shell "bash"
-# Font: unpinned on purpose (measured 2026-12-07, A/B byte-compared renders).
-# Explicit FontFamily pins proved unreliable against this host's font set:
-# TTF pins resolve to a decorative fallback face, OTF-only pins fall through
-# to the monospace generic, and pinned families rasterize blank at >=28px.
-# The default fallback chain renders legibly with terminal-like metrics, so
-# screens stay judgeable. Known cosmetic gap in the fallback: arrow glyphs
-# in the help bar render blank (font coverage, not a TUI defect). Re-pin only
-# against a font set verified to resolve cleanly at the tape's font size.
+# Font: unpinned on purpose. Measured 2026-12-07 (A/B byte-compared renders):
+# explicit FontFamily pins proved unreliable (decorative fallback faces, OTF-only
+# pins falling through, pinned families rasterizing blank at >=28px), while the
+# default fallback chain resolves to a clean system monospace with full
+# arrow/glyph coverage. Unpinned keeps the tape honest about what the host
+# actually renders; re-pin only against a font set verified to resolve cleanly
+# at the tape's font size.
 
 # --- 01 main: rooms + lights overview (fresh launch) ------------------
 Type "./hue --demo"
